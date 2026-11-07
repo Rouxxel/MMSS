@@ -1,0 +1,420 @@
+# MMSS Data Contracts
+
+| Field | Value |
+| --- | --- |
+| Document version | 0.1 (draft) |
+| Contract schema version | `1.0` |
+| Last updated | 2026-11-07 |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [AGENTS.md](AGENTS.md) |
+
+These contracts are the shared language between the pipeline, the orchestrator, the agents, the API, and the frontend. The Pydantic models in `backend/app/schemas/` are the source of truth. This document describes them. If the two disagree, fix whichever is wrong and update both in the same change.
+
+---
+
+## 1. Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Field names | `snake_case` in JSON and Python. The frontend uses the generated types as-is. |
+| IDs | Prefixed ULIDs, for example `ses_01JC8Z...`. Prefixes: `ses` session, `vid` video, `zon` zone, `run` analysis run, `det` detection, `evt` event, `inc` incident, `fnd` agent finding, `rpt` report, `rev` review, `job` job. ULIDs sort by creation time. |
+| Track IDs | Integers assigned by the tracker. Unique within a run only. Never reused within a run. |
+| Frame references | `{ "run_id": "...", "frame_number": 120 }`. A frame has no separate ID. |
+| Time | `video_timestamp_seconds` is a float (seconds from video start, 3 decimal places). Wall-clock fields (`created_at`, etc.) are ISO 8601 UTC strings. |
+| Coordinates | Bounding boxes in source video pixels (`x1, y1, x2, y2`, with `x1 < x2`, `y1 < y2`). Zone polygons normalized to `[0.0, 1.0]`. |
+| Confidence | Float in `[0.0, 1.0]`. |
+| Enums | Lowercase `snake_case` strings. Unknown values are rejected. |
+| Versioning | Every top-level contract has `schema_version`. Additive, optional fields keep `1.x`. Removing or renaming a field, or changing its meaning, requires `2.0` and a migration. |
+| Validation | Pydantic models use `extra="forbid"` on all inbound contracts and all agent outputs. |
+
+## 2. Enumerations
+
+| Enum | Values |
+| --- | --- |
+| `SessionStatus` | `created`, `video_uploaded`, `ready`, `processing`, `completed`, `failed` |
+| `RunStatus` | `queued`, `processing`, `investigating`, `completed`, `completed_with_errors`, `failed`, `cancelled` |
+| `ObjectClass` | `person` (MVP); `car`, `truck`, `bicycle`, `motorcycle`, `bus`, `dog`, `cat` (stretch) |
+| `EventType` | `track_started`, `zone_entry`, `zone_dwell_threshold_exceeded`, `zone_exit`, `track_ended` |
+| `ZoneExitReason` | `left_zone`, `track_lost`, `video_end` |
+| `RuleId` | `restricted_entry`, `prolonged_presence` |
+| `ReviewPriority` | `low`, `medium`, `high` |
+| `IncidentStatus` | `open`, `pending_analysis`, `analyzing`, `awaiting_human_review`, `analysis_incomplete`, `acknowledged`, `dismissed` |
+| `AgentName` | `vision_analysis`, `behavior_analysis`, `safety_risk_assessment`, `incident_investigator` |
+| `AgentStatus` | `completed`, `failed`, `skipped` |
+| `GenerationMethod` | `deterministic`, `llm`, `template_fallback` |
+| `RecommendedNextStep` | `human_review_recommended`, `human_review_optional`, `no_action_suggested` |
+| `InterpretationConfidence` | `low`, `medium`, `high` |
+| `ReviewAction` | `acknowledge`, `dismiss`, `annotate` |
+| `DismissReason` | `authorized_activity`, `detection_error`, `tracking_error`, `not_relevant`, `other` |
+| `JobType` | `analyze_run`, `investigate_incident` |
+| `JobStatus` | `queued`, `running`, `succeeded`, `failed`, `cancelled` |
+
+Event type ordering for ties at the same timestamp (used when assigning `sequence`): `track_started` < `zone_entry` < `zone_dwell_threshold_exceeded` < `zone_exit` < `track_ended`. Ties within the same type are broken by `track_id`, then `zone_id`.
+
+## 3. Entities
+
+### 3.1 Session
+
+```json
+{
+  "schema_version": "1.0",
+  "session_id": "ses_01JC8Z4Q6V3X9T2N8K5M7R1P0A",
+  "name": "Warehouse simulation",
+  "camera_id": "SIM-CAM-01",
+  "location": "Warehouse equipment area",
+  "simulated_start_time": null,
+  "status": "ready",
+  "latest_run_id": "run_01JC8Z9...",
+  "created_at": "2026-11-10T10:00:00Z",
+  "updated_at": "2026-11-10T10:04:12Z"
+}
+```
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `name` | string | 1 to 120 characters, trimmed |
+| `camera_id` | string | 1 to 40 characters, `[A-Za-z0-9_-]` |
+| `location` | string | 0 to 200 characters |
+| `simulated_start_time` | ISO 8601 or null | Display only. Never used in rule evaluation. |
+
+### 3.2 Video
+
+```json
+{
+  "schema_version": "1.0",
+  "video_id": "vid_01JC8Z...",
+  "session_id": "ses_01JC8Z...",
+  "original_filename": "warehouse_sample.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": 48211234,
+  "duration_seconds": 75.04,
+  "frame_count": 2251,
+  "fps": 30.0,
+  "width": 1920,
+  "height": 1080,
+  "codec": "h264",
+  "timestamp_source": "container",
+  "uploaded_at": "2026-11-10T10:01:00Z"
+}
+```
+
+`original_filename` is metadata only and is never used to build a path.
+
+### 3.3 Zone
+
+```json
+{
+  "schema_version": "1.0",
+  "zone_id": "zon_01JC8Z...",
+  "session_id": "ses_01JC8Z...",
+  "name": "Restricted equipment area",
+  "polygon": [[0.52, 0.41], [0.88, 0.40], [0.93, 0.95], [0.49, 0.97]],
+  "rules": {
+    "alert_on_entry": false,
+    "dwell_threshold_seconds": 30.0
+  }
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `name` | 1 to 80 characters |
+| `polygon` | 3 to 32 points; each coordinate in `[0.0, 1.0]`; valid simple polygon (not self-intersecting); area greater than 0.0005 |
+| `rules.dwell_threshold_seconds` | null (off) or between 1 and 3600 |
+
+### 3.4 Analysis run
+
+A run is one execution of the pipeline on a session's video. It stores a frozen copy of all configuration it used.
+
+```json
+{
+  "schema_version": "1.0",
+  "run_id": "run_01JC8Z9...",
+  "session_id": "ses_01JC8Z...",
+  "status": "processing",
+  "config": {
+    "sampling_fps": 5.0,
+    "confidence_threshold": 0.4,
+    "object_classes": ["person"],
+    "entry_confirm_frames": 2,
+    "exit_confirm_frames": 2,
+    "track_lost_timeout_seconds": 2.0,
+    "zones": [ { "zone_id": "zon_...", "name": "...", "polygon": [[0.52, 0.41]], "rules": { "alert_on_entry": false, "dwell_threshold_seconds": 30.0 } } ],
+    "detector_model": "rfdetr-nano",
+    "detector_weights_sha256": "9f2c...",
+    "tracker": "bytetrack",
+    "pipeline_version": "0.1.0",
+    "llm_enabled": true,
+    "llm_model": "example-model"
+  },
+  "progress": {
+    "frames_total": 376,
+    "frames_processed": 140,
+    "frames_failed": 0,
+    "percent": 37.2
+  },
+  "counts": { "detections": 512, "events": 6, "incidents": 1 },
+  "error": null,
+  "started_at": "2026-11-10T10:02:00Z",
+  "finished_at": null
+}
+```
+
+`frames_total` counts sampled frames, not source frames.
+
+### 3.5 Detection
+
+```json
+{
+  "detection_id": "det_01JC8Z...",
+  "run_id": "run_01JC8Z9...",
+  "frame_number": 120,
+  "video_timestamp_seconds": 4.0,
+  "class_name": "person",
+  "confidence": 0.94,
+  "bounding_box": { "x1": 120, "y1": 80, "x2": 260, "y2": 420 },
+  "track_id": 17
+}
+```
+
+`track_id` is null for detections the tracker did not assign. The API groups detections by frame for the overlay (see [API.md](API.md)).
+
+### 3.6 Track
+
+```json
+{
+  "run_id": "run_01JC8Z9...",
+  "track_id": 17,
+  "object_type": "person",
+  "first_seen_seconds": 12.0,
+  "last_seen_seconds": 62.4,
+  "observed_frames": 248,
+  "expected_frames": 253,
+  "mean_confidence": 0.88,
+  "min_confidence": 0.47
+}
+```
+
+`expected_frames` is the number of sampled frames between first and last sighting. `observed_frames / expected_frames` is the track's coverage, used by the Vision Analysis Agent.
+
+### 3.7 Event
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt_01JC8Z...",
+  "run_id": "run_01JC8Z9...",
+  "session_id": "ses_01JC8Z...",
+  "camera_id": "SIM-CAM-01",
+  "sequence": 3,
+  "event_type": "zone_entry",
+  "video_timestamp_seconds": 19.0,
+  "frame_number": 570,
+  "track_id": 17,
+  "object_type": "person",
+  "zone_id": "zon_01JC8Z...",
+  "confidence": 0.94,
+  "attributes": {},
+  "evidence_frames": [{ "run_id": "run_01JC8Z9...", "frame_number": 570 }]
+}
+```
+
+`attributes` by event type:
+
+| Event type | Attributes |
+| --- | --- |
+| `track_started` | none |
+| `track_ended` | `reason`: `track_lost` or `video_end` |
+| `zone_entry` | none |
+| `zone_dwell_threshold_exceeded` | `threshold_seconds`, `dwell_seconds`, `entry_event_id` |
+| `zone_exit` | `reason` (`ZoneExitReason`), `dwell_seconds`, `entry_event_id` |
+
+`confidence` is the detector confidence of the track's box at the event frame. For `zone_exit` with reason `track_lost` or `video_end`, it is the last observed confidence.
+
+### 3.8 Incident
+
+```json
+{
+  "schema_version": "1.0",
+  "incident_id": "inc_01JC8Z...",
+  "run_id": "run_01JC8Z9...",
+  "session_id": "ses_01JC8Z...",
+  "camera_id": "SIM-CAM-01",
+  "title": "Prolonged presence in Restricted equipment area",
+  "rules_triggered": [
+    {
+      "rule_id": "prolonged_presence",
+      "zone_id": "zon_01JC8Z...",
+      "zone_name": "Restricted equipment area",
+      "threshold_seconds": 30.0,
+      "measured_seconds": 43.0
+    }
+  ],
+  "track_id": 17,
+  "zone_id": "zon_01JC8Z...",
+  "start_seconds": 19.0,
+  "end_seconds": 62.0,
+  "status": "awaiting_human_review",
+  "review_priority": "medium",
+  "event_ids": ["evt_...entry", "evt_...dwell", "evt_...exit"],
+  "summary": "Anonymous track #17 entered Restricted equipment area at 00:19.0 and remained for 43.0 s, exceeding the configured 30 s threshold.",
+  "summary_provenance": "llm",
+  "uncertainties": [
+    "The video does not establish whether the person was authorized to be in the area."
+  ],
+  "evidence_frames": [
+    { "run_id": "run_01JC8Z9...", "frame_number": 570 },
+    { "run_id": "run_01JC8Z9...", "frame_number": 1470 },
+    { "run_id": "run_01JC8Z9...", "frame_number": 1860 }
+  ],
+  "created_at": "2026-11-10T10:03:01Z",
+  "updated_at": "2026-11-10T10:03:20Z"
+}
+```
+
+- `title` is generated from a fixed template per rule, never by an LLM.
+- `review_priority` is null until the Safety and Risk Assessment Agent completes.
+- `summary` is null until the Incident Investigator completes. `summary_provenance` is `llm` or `template_fallback`.
+
+### 3.9 Agent finding (agent output contract)
+
+Every agent returns exactly one `AgentFinding` per incident.
+
+```json
+{
+  "schema_version": "1.0",
+  "finding_id": "fnd_01JC8Z...",
+  "incident_id": "inc_01JC8Z...",
+  "agent_name": "behavior_analysis",
+  "agent_version": "0.1.0",
+  "status": "completed",
+  "input_event_ids": ["evt_...entry", "evt_...dwell", "evt_...exit"],
+  "observations": [
+    {
+      "text": "Track #17 entered the zone at 00:19.0 and exited at 01:02.0.",
+      "event_ids": ["evt_...entry", "evt_...exit"]
+    }
+  ],
+  "interpretations": [
+    {
+      "text": "The sequence matches the configured prolonged presence pattern: entry followed by continuous presence beyond the threshold.",
+      "basis_event_ids": ["evt_...entry", "evt_...dwell"],
+      "confidence": "high"
+    }
+  ],
+  "uncertainties": ["Tracking coverage was 98%; a brief gap at 00:41 could hide a short exit."],
+  "evidence_frames": [{ "run_id": "run_01JC8Z9...", "frame_number": 1470 }],
+  "recommended_next_step": "human_review_recommended",
+  "output": {},
+  "generation": {
+    "method": "llm",
+    "model": "example-model",
+    "prompt_version": "behavior-v1",
+    "latency_ms": 2140,
+    "fallback_reason": null
+  },
+  "error": null,
+  "created_at": "2026-11-10T10:03:12Z"
+}
+```
+
+Rules:
+
+- `observations` restate pipeline facts. Each must cite at least one `event_id` from `input_event_ids`.
+- `interpretations` are agent reasoning. Each must cite `basis_event_ids` from `input_event_ids`.
+- `evidence_frames` must be frames referenced by the input events or the frame candidates passed to the agent.
+- `output` holds agent-specific structured data, defined in [AGENTS.md](AGENTS.md) (for example, the risk agent's `review_priority` and `policy_id`).
+- A finding with `status = failed` has a non-null `error` and may have empty lists.
+
+### 3.10 Incident report
+
+```json
+{
+  "schema_version": "1.0",
+  "report_id": "rpt_01JC8Z...",
+  "incident_id": "inc_01JC8Z...",
+  "generated_at": "2026-11-10T10:03:20Z",
+  "title": "Prolonged presence in Restricted equipment area",
+  "session": { "name": "Warehouse simulation", "camera_id": "SIM-CAM-01", "location": "Warehouse equipment area" },
+  "review_priority": "medium",
+  "priority_basis": "Policy P-2: dwell exceeded threshold by less than 2x.",
+  "summary": { "text": "...", "provenance": "llm" },
+  "timeline": [
+    { "video_timestamp_seconds": 12.0, "display_time": "00:12.0", "event_id": "evt_...", "description": "Anonymous track #17 detected (person, confidence 0.91)." },
+    { "video_timestamp_seconds": 19.0, "display_time": "00:19.0", "event_id": "evt_...", "description": "Track #17 entered Restricted equipment area." },
+    { "video_timestamp_seconds": 49.0, "display_time": "00:49.0", "event_id": "evt_...", "description": "Track #17 remained in the zone beyond the 30 s threshold." },
+    { "video_timestamp_seconds": 62.0, "display_time": "01:02.0", "event_id": "evt_...", "description": "Track #17 left Restricted equipment area after 43.0 s." }
+  ],
+  "rules_triggered": [ { "rule_id": "prolonged_presence", "zone_name": "Restricted equipment area", "threshold_seconds": 30.0, "measured_seconds": 43.0 } ],
+  "evidence": [
+    { "run_id": "run_...", "frame_number": 570, "video_timestamp_seconds": 19.0, "caption": "Zone entry" },
+    { "run_id": "run_...", "frame_number": 1470, "video_timestamp_seconds": 49.0, "caption": "Threshold exceeded" },
+    { "run_id": "run_...", "frame_number": 1860, "video_timestamp_seconds": 62.0, "caption": "Zone exit" }
+  ],
+  "agent_findings": [ { "agent_name": "vision_analysis", "finding_id": "fnd_..." } ],
+  "uncertainties": ["..."],
+  "limitations": "This report describes observable events detected by automated models in prerecorded video. It does not establish identity, authorization, or intent. A human reviewer must verify the evidence before taking any action.",
+  "human_review": []
+}
+```
+
+- `timeline` descriptions are generated from fixed templates per event type. They are never LLM text.
+- `limitations` is a fixed string.
+- `human_review` is filled at read time from `reviews`.
+
+### 3.11 Review
+
+```json
+{
+  "review_id": "rev_01JC8Z...",
+  "incident_id": "inc_01JC8Z...",
+  "action": "dismiss",
+  "dismiss_reason": "authorized_activity",
+  "note": "Maintenance staff on scheduled inspection.",
+  "reviewer_name": "Demo operator",
+  "created_at": "2026-11-10T10:05:00Z"
+}
+```
+
+- `dismiss_reason` is required when `action = dismiss`, and must be null otherwise.
+- `note` is required when `action = annotate`. Maximum 2000 characters.
+- `reviewer_name` is 1 to 80 characters. There are no accounts in the MVP, so this is free text.
+- Reviews are append-only. They are never edited or deleted, except when the whole session is deleted.
+
+### 3.12 Job
+
+```json
+{
+  "job_id": "job_01JC8Z...",
+  "type": "analyze_run",
+  "status": "running",
+  "run_id": "run_01JC8Z9...",
+  "incident_id": null,
+  "attempts": 1,
+  "cancel_requested": false,
+  "locked_at": "2026-11-10T10:02:00Z",
+  "heartbeat_at": "2026-11-10T10:02:35Z",
+  "error": null,
+  "created_at": "2026-11-10T10:01:59Z"
+}
+```
+
+Jobs are internal and are not exposed by the API.
+
+## 4. Invariants
+
+These hold for every run. They are the basis for the property-based tests in [TESTING_STRATEGY.md](TESTING_STRATEGY.md).
+
+| ID | Invariant |
+| --- | --- |
+| INV-1 | Sampled frame numbers are strictly increasing, and their timestamps are non-decreasing. |
+| INV-2 | Event `sequence` values in a run are `1..N` with no gaps or duplicates. Ordering by `sequence` equals ordering by `(video_timestamp_seconds, event type order, track_id, zone_id)`. |
+| INV-3 | For each `(track_id, zone_id)`, events alternate `zone_entry`, `zone_exit`, starting with `zone_entry`. Every entry has exactly one exit by the end of the run. |
+| INV-4 | At most one `zone_dwell_threshold_exceeded` per stay. It lies strictly between that stay's entry and exit in `sequence`, and `dwell_seconds >= threshold_seconds`. |
+| INV-5 | If a stay's duration (exit time minus entry time) is less than the threshold, that stay has no dwell event. |
+| INV-6 | All zone events for a track lie between its `track_started` and `track_ended`. |
+| INV-7 | At most one incident per `(run_id, rule_id, zone_id, track_id, entry_event_id)`. |
+| INV-8 | Every `event_id` in an incident, finding, or report belongs to the same run as the incident. |
+| INV-9 | Every evidence frame reference points to a sampled frame of the same run that exists on disk. |
+| INV-10 | Every timestamp that appears in a report also appears on an event or evidence frame of that incident. |
+| INV-11 | Re-running with identical config and inputs produces identical detections, events (excluding IDs and wall-clock fields), incidents, and priorities. |
+| INV-12 | Raising a zone's dwell threshold never increases the number of `prolonged_presence` incidents for that zone. |
