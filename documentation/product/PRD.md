@@ -4,22 +4,25 @@
 | --- | --- |
 | Product | MMSS (Multi Model Security System) |
 | Tagline | From seeing objects to understanding situations. |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
 | Source | [mmss_project_blueprint.md](mmss_project_blueprint.md) |
 | Hackathon | Kiroween 2026, Frankenstein category |
 | Submission deadline | 2026-12-04, 2:00 PM Pacific Time |
 
-Related documents: [ARCHITECTURE.md](../technical/ARCHITECTURE.md), [TECH_STACK.md](../technical/TECH_STACK.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [API.md](../technical/API.md), [AGENTS.md](../../AGENTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [ROADMAP.md](ROADMAP.md).
+Related documents: [ARCHITECTURE.md](../technical/ARCHITECTURE.md), [DETECTION_PIPELINE.md](../technical/DETECTION_PIPELINE.md), [LIVE_SOURCES.md](../technical/LIVE_SOURCES.md), [TECH_STACK.md](../technical/TECH_STACK.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [API.md](../technical/API.md), [AGENTS.md](../../AGENTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [ROADMAP.md](ROADMAP.md).
 
 ---
 
 ## 1. Summary
 
-MMSS is a video intelligence simulator. A user uploads a prerecorded video, draws a restricted zone, sets a few rules, and runs an analysis. A computer vision pipeline detects and anonymously tracks people. Deterministic rules turn those tracks into timestamped events. When a sequence of events meets a configured condition (for example, a track stays in a restricted zone longer than 30 seconds), MMSS opens a candidate incident. A set of specialized runtime agents then checks the evidence, explains the sequence, assigns a review priority from a documented policy, and writes an evidence-backed incident report. A human operator acknowledges, dismisses, or annotates the incident.
+MMSS is a video intelligence system. It analyzes uploaded video in a simulator mode, and live streams from cameras the operator owns or is authorized to use.
 
-MMSS supports human decisions. It never identifies people, never infers intent, and never acts on its own.
+Every frame is first stripped of faces and license plates (blurred). Local trained detectors then find people, animals, vehicles, possible weapon-like objects (firearm, bladed, blunt), fire and smoke, and hazard labels with the object they are attached to. Deterministic rules turn detections into timestamped events and candidate incidents, for example a person staying in a restricted zone longer than 30 seconds, or a smoke-like region appearing.
 
+When an incident opens, MMSS runs a second check on the candidate: a larger detector on a full-resolution crop and, if the operator enables it, a vision-language model that looks at the blurred crop only. A fixed policy table turns the result into a review priority. The operator gets an alert in the app (and optionally one message on their own webhook). Specialized runtime agents then explain the sequence and write an evidence-backed report. A human operator acknowledges, dismisses, or annotates the incident.
+
+MMSS supports human decisions. It never identifies people, never infers intent, never calls anyone, and never acts on its own.
 ## 2. Problem
 
 Surveillance review is manual. Operators watch footage, correlate events across time, find the relevant frames, and write reports by hand. Object detectors produce boxes and counts, but a box does not explain a situation. Whether "a person in a restricted area" matters depends on the sequence of events, the site rules, and the evidence.
@@ -42,17 +45,20 @@ MMSS reduces that manual work by:
 | G3 | Make runs repeatable: the same video and configuration produce the same detections, events, and incidents. |
 | G4 | Show that configuration changes the outcome (for example, raising the dwell threshold removes the incident). |
 | G5 | Demonstrate Kiro spec-driven development, steering, and hooks as part of building the project. |
+| G6 | Protect privacy by default: faces and license plates are blurred before anything is stored, shown, or sent. |
+| G7 | Report detections as candidates with confidence, verification status, and alternatives, never as findings about people. |
+| G8 | Support live cameras the operator is authorized to use, after the core demo is safe. |
 
 ### 3.2 Non-goals
 
-- Live camera monitoring, RTSP, or WebRTC ingestion.
-- Facial recognition, identity matching, or cross-camera re-identification.
-- Inferring intent, guilt, or "threat level" of a person.
-- Autonomous responses (alarms, dispatch, lockdowns).
-- Weapon or definitive threat classification.
-- Multi-tenant, authenticated, or internet-exposed deployment.
+- Face recognition, identity matching, or cross-camera re-identification. Face detection exists only to blur faces.
+- Inferring intent, guilt, or "threat level" of a person. Weapon and hazard outputs are candidates about objects.
+- Autonomous responses that affect other people: calling emergency services, sirens, door locks, lockdowns, messages to anyone except the operator's own configured channel.
+- Finding, scanning, or connecting to cameras the operator does not own or is not authorized to use.
+- Storing raw live video or raw live frames.
+- Multi-tenant deployment, user accounts, or internet exposure. A single shared access token protects live mode on a local machine.
 - Enterprise-scale storage or high availability.
-
+- Claims of detection accuracy beyond what the team measured.
 ## 4. Users
 
 | Persona | Description | Primary needs |
@@ -65,7 +71,7 @@ For the MVP, one person typically plays all three roles on a single local machin
 
 ## 5. Product principles
 
-1. **Vision does the frame work; agents reason over events.** No video frame is sent to an LLM in the MVP.
+1. **Vision does the frame work; models explain.** Local trained detectors look at every sampled frame. Language models see structured text or, for candidates only, blurred crops. No model sees an unblurred frame.
 2. **Deterministic first.** Rules, priorities, and timelines are computed by code. LLMs only write explanations and summaries, and their output is validated.
 3. **Observed vs. interpreted vs. decided.** Every piece of displayed information carries its source: pipeline observation, AI interpretation, or human decision.
 4. **No invented evidence.** Agents may only reference events, timestamps, tracks, and frames that exist in their input.
@@ -96,6 +102,23 @@ For the MVP, one person typically plays all three roles on a single local machin
 
 1. The user deletes a session.
 2. MMSS removes the video, extracted frames, events, incidents, reports, and reviews for that session.
+
+### 6.4 Secondary journey: investigate an alert
+
+1. The operator is on any page. A banner appears: "Review recommended: possible bladed object at SIM-CAM-01, 00:19.0. Automated check: inconclusive."
+2. They open the incident. They see the redacted evidence frames with the candidate box, the detector, class, confidence, and how many frames confirmed it.
+3. They read the verification card: the second-opinion result, the optional model description, and the alternative explanations.
+4. They decide. They acknowledge the alert and the incident, or dismiss the incident with a reason such as "detection error".
+5. The decision is recorded with a timestamp. Nothing else happens automatically.
+
+### 6.5 Secondary journey: connect a live camera
+
+1. The operator sets the access token and secret key in the environment and starts the stack.
+2. They add a camera source: name, stream URL, and the confirmation "I own this camera or I am authorized to monitor it".
+3. They test the source and see one blurred preview frame.
+4. They create a live session, draw a zone, and start the live run.
+5. The live view shows blurred frames with boxes at 2 to 5 frames per second. Events and alerts arrive as they happen.
+6. They stop the run. Open incidents are closed and investigated. Live data is deleted after the retention period.
 
 ## 7. Functional requirements
 
@@ -134,8 +157,8 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | FR-DET-4 | The system assigns anonymous integer track IDs within a run using a multi-object tracker. | M |
 | FR-DET-5 | Track IDs are technical labels. They are never linked to identities and are not stable across runs or videos. | M |
 | FR-DET-6 | The video player overlays bounding boxes and track IDs synchronized with playback. The overlay can be toggled. | M |
-| FR-DET-7 | Vehicle detection. | C |
-| FR-DET-8 | Animal detection. | C |
+| FR-DET-7 | Vehicle detection. | M (see FR-CLS-1) |
+| FR-DET-8 | Animal detection. | M (see FR-CLS-1) |
 
 ### 7.4 Zones and rules
 
@@ -213,6 +236,61 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | FR-RUN-3 | "Reset" means starting a new run. Earlier runs are kept until deleted. | M |
 | FR-RUN-4 | Pause and resume of an active run. | C |
 
+### 7.11 Privacy redaction
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-PRV-1 | Every sampled frame has faces and license plates blurred before it is stored, shown, or sent anywhere. The local in-memory `general` detector may read the raw frame; it outputs boxes only. | M |
+| FR-PRV-2 | Redaction is fail-closed. A frame that is not redacted is dropped and counted. | M |
+| FR-PRV-3 | Faces and plates are never stored as detections, events, or crops. Only per-run counts are kept. | M |
+| FR-PRV-4 | If the plate model is unavailable, the lower band of vehicle boxes is blurred instead. | M |
+| FR-PRV-5 | The run record shows redaction statistics (frames redacted, dropped, counts of blurred regions). | S |
+| FR-PRV-6 | A redaction recall report on the team's labeled set is published in the README. | S |
+
+### 7.12 Object classes
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-CLS-1 | The system detects people, animals (COCO animal classes), and vehicles. | M |
+| FR-CLS-2 | The system detects possible firearm-like, bladed, and blunt objects as candidates with class, confidence, and the number of confirming frames. | S |
+| FR-CLS-3 | The system detects fire-like and smoke-like regions as candidates. | S |
+| FR-CLS-4 | The system detects hazard labels (flammable, oxidizer, explosive, toxic, corrosive, radioactive, biohazard, compressed gas, health hazard, environmental hazard, generic warning). | S |
+| FR-CLS-5 | A hazard label is linked to the object it is attached to (drum, gas cylinder, cabinet, container, tank, door, vehicle) when it lies at least 60% inside that object's box. | S |
+| FR-CLS-6 | A candidate needs k of m sampled frames before it exists (defaults 3 of 5), to remove flicker. | M |
+| FR-CLS-7 | A detector whose weights are not installed is shown as unavailable. The rest of the system keeps working. | M |
+| FR-CLS-8 | Weapon-like candidates record whether their box overlaps a person track. Reports describe this as a position fact only. | S |
+| FR-CLS-9 | The operator can choose which detector adapters and which groups are active for a run. | S |
+
+### 7.13 Verification and alerts
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-VER-1 | When a candidate incident opens, a second-opinion detector checks a full-resolution redacted crop and stores a verdict. | S |
+| FR-VER-2 | If enabled by the operator, a vision-language model checks up to three redacted crops and returns a validated, structured description and verdict. Default off. | S |
+| FR-VER-3 | Verification output is validated (schema, length, prohibited and identity terms). Failure stores `unavailable` and the incident continues. | S |
+| FR-VER-4 | A verdict can move a candidate between tiers of the priority policy. It cannot dismiss an incident or create one. | S |
+| FR-VER-5 | VLM calls are rate limited and cached per candidate. | S |
+| FR-ALR-1 | The system creates an in-app alert when an incident opens with priority medium or higher, and updates it when verification finishes. | S |
+| FR-ALR-2 | Alert text comes from fixed templates and says "Review recommended" with the automated check result. | S |
+| FR-ALR-3 | An alert banner is visible on every page, with an optional sound the operator can turn off. | S |
+| FR-ALR-4 | The operator can acknowledge an alert. Acknowledgment is recorded as a human decision. | S |
+| FR-ALR-5 | If `ALERT_WEBHOOK_URL` is set, one fixed-template message is posted to it. Default off. | C |
+| FR-ALR-6 | No alert triggers any action toward third parties. | M |
+
+### 7.14 Live sources
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-LIV-1 | The operator can add an RTSP or MJPEG camera source by hand, with an authorization confirmation. | C |
+| FR-LIV-2 | Credentials are encrypted at rest and never returned by the API or logged. | C |
+| FR-LIV-3 | The operator can test a source and see one redacted preview frame. | C |
+| FR-LIV-4 | The operator can start and stop a live run. The pipeline analyzes the latest frame at each sampling tick and drops frames instead of building a backlog. | C |
+| FR-LIV-5 | The live view shows the latest redacted, annotated frame. The browser never receives the raw stream. | C |
+| FR-LIV-6 | Source health (`connecting`, `online`, `degraded`, `offline`) is shown. The reader reconnects with backoff. | C |
+| FR-LIV-7 | Live data is deleted after `RETENTION_DAYS` (default 7). Raw live frames are never stored. | C |
+| FR-LIV-8 | Live mode requires an access token and a secret key to be configured. | C |
+| FR-LIV-9 | The system has no camera discovery, scanning, or public camera lists. | M |
+
 ## 8. Non-functional requirements
 
 | ID | Category | Requirement |
@@ -223,12 +301,17 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | NFR-4 | Repeatability | With the same video, configuration, model weights, and hardware, two runs produce identical detections, tracks, events, incidents, and priorities. LLM-written text may differ. |
 | NFR-5 | Reliability | Worker crashes mark the run `failed` with an error message. They never leave a run stuck in `processing` after a restart. |
 | NFR-6 | Reliability | All data crossing a component boundary is validated with Pydantic (backend) or generated types plus Zod (frontend). |
-| NFR-7 | Privacy | Video and frames are stored only on the local data volume. No video or frame leaves the machine. Only structured event text is sent to the LLM. |
-| NFR-8 | Security | The stack binds to localhost by default. No authentication in the MVP, so it must not be exposed to a network. Secrets come from environment variables only. |
+| NFR-7 | Privacy | Faces and plates are blurred before storage, display, or egress. Raw live frames exist in memory only. Only structured text goes to the text LLM. Only blurred candidate crops go to the optional vision-language model. With both models off and no webhook, nothing leaves the machine. |
+| NFR-8 | Security | The stack binds to localhost by default. Live mode requires an access token (cookie session) and a secret key for camera credentials. Secrets come from environment variables only. The stack must not be exposed to a network. |
 | NFR-9 | Portability | `docker compose up` starts the whole system on Windows (Docker Desktop with WSL2), macOS, and Linux without a GPU. |
-| NFR-10 | Offline demo | With model weights baked into the image and `LLM_ENABLED=false`, the demo runs with no network access. |
+| NFR-10 | Offline demo | With model weights baked into the image, `LLM_ENABLED=false`, and `VLM_ENABLED=false`, the demo runs with no network access. |
 | NFR-11 | Accessibility | Status and priority are shown with text labels as well as color. Contrast meets WCAG 2.1 AA for text. |
 | NFR-12 | Observability | The API and worker write structured JSON logs that include `session_id`, `run_id`, and `incident_id`. |
+| NFR-13 | Privacy performance | Redaction adds at most 25% to the per-frame processing time on the demo laptop (measured in the B2 spike). |
+| NFR-14 | Live latency | In live mode, the delay between a frame arriving and its detections appearing is 3 seconds or less at 2 to 5 sampled fps, and never grows without bound (frames are dropped instead). |
+| NFR-15 | Alert latency | An alert appears within 10 seconds of a candidate being confirmed, with the VLM off. With the VLM on it appears immediately as unverified and updates when verification finishes (timeout 30 seconds). |
+| NFR-16 | Honesty | Every candidate class has measured precision and recall published in the README, or is marked unavailable. |
+| NFR-17 | Retention | Live data is deleted after the configured retention period by a daily sweep. |
 
 ## 9. Success metrics
 
@@ -239,23 +322,34 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | LLM outputs that reach the UI with an ungrounded reference (unknown event, track, timestamp, or frame) | 0 |
 | Prohibited terms (see [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md)) in generated reports | 0 |
 | Time from opening the app to a reviewed incident in the demo | 3 minutes or less |
+| Face recall on the team's labeled redaction set (faces taller than 40 px, good light) | Aim for 95% or more, measured and published |
+| Frames stored or served without completed redaction | 0 |
+| Alerts that trigger an action toward a third party | 0 |
+| Candidate classes shown as available without measured metrics | 0 |
 
 ## 10. Scope summary
 
-**MVP (Must):** sessions, MP4 upload and validation, metadata, playback, frame sampling, person detection, anonymous tracking, overlays, one polygon zone with entry and dwell rules (or scenario preset), structured events, deterministic incident rules, four-agent workflow with deterministic orchestrator, evidence frames, JSON report, incident center, investigation view, human review, session deletion, Docker Compose.
+Work is split into phases so that the core demo is safe before the expansion starts. See [ROADMAP.md](ROADMAP.md) and the implementation plans.
 
-**Should:** event filters, Markdown report download, Settings page, Playwright demo test.
+**Core (Must), phases 0 to 4:** sessions, MP4 upload and validation, metadata, playback, frame sampling, face and plate redaction, person, animal, and vehicle detection, anonymous tracking, overlays, one polygon zone with entry and dwell rules (or scenario preset), structured events, deterministic incident rules, agent workflow with a deterministic orchestrator, evidence frames, JSON report, incident center, investigation view, human review, session deletion, Docker Compose.
 
-**Stretch (Could):** vehicles, animals, multiple zones, multiple scenario presets, abandoned-object detection, configurable thresholds per class, run comparison, PDF export, transcoding, pause and resume, smoke and fire model, RTSP ingestion behind the same video source interface.
+**Expansion (Should), phases 5 and 6:** weapon-like, fire, smoke, and hazard-label candidates with host objects, policy-v2, second-opinion and optional vision-language verification, in-app alerts, optional webhook.
+
+**Live (Could), phase 7:** camera sources, live runs, redacted live view, retention, access gate.
+
+**Stretch, phase 9:** model-requested verification through a whitelisted tool, run comparison, PDF export, multiple zones and presets, transcoding.
 
 **Out of scope (Won't):** see section 3.2.
-
 ## 11. Assumptions and dependencies
 
 - The demo machine is a laptop without a usable GPU inside Docker. All performance targets assume CPU inference.
 - Sample videos are recorded by the team with consenting participants, or are licensed for this use (see [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md)).
 - An OpenAI-compatible LLM endpoint is available during development. The demo must also work without it.
 - Detector weights are Apache-2.0 licensed RF-DETR checkpoints, downloaded at image build time (see [TECH_STACK.md](../technical/TECH_STACK.md)).
+
+- Specialist detectors (weapons, fire, smoke, hazard labels, plates) depend on datasets and GPU training time that the team must find. Until a detector has measured metrics it stays unavailable.
+- The vision-language model, if used, is an OpenAI-compatible multimodal endpoint. A local model keeps pixels on the machine.
+- Cameras used in live mode are owned or authorized by the team. The team has at least one such camera, or uses the local RTSP simulator.
 
 ## 12. Risks
 
@@ -269,6 +363,13 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | Browser cannot play the uploaded codec | Broken player | Accept H.264 MP4 only in MVP; clear error message. |
 | Scope creep | Incomplete core workflow | Stretch work starts only after the Phase 3 milestone passes. |
 | Large Docker images (PyTorch) | Slow setup for judges | CPU-only PyTorch wheels; document expected image size and first-build time. |
+| Weapon, fire, and hazard detectors are weak or unavailable | Features advertised but not working | Treat as candidates. Publish measured metrics. Disable groups without metrics. Use second-opinion verification. Keep the zone demo as the guaranteed demo. |
+| False weapon alerts cause alarm or harm | Harm to people, loss of trust | No third-party actions. Fixed "Review recommended" wording. Human decision required. Temporal confirmation. Show verification and alternatives. |
+| Redaction misses a face or plate | Privacy harm | Fail-closed, padding, hold frames, conservative fallback, measured recall, honest README. Keep live retention short. |
+| Misuse: pointing MMSS at cameras without permission | Illegal access, privacy harm | Authorization confirmation, no discovery code, access token, documentation. |
+| Scope too large for the remaining time | Incomplete demo | Phase plan with a cut list. Phases 0 to 4 first. Live last. |
+| Vision-language provider sees blurred crops | Data egress | Off by default. Local model option. Redacted crops only. Rate limits. Documented. |
+| CPU cannot run several detectors per frame | Slow runs, missed live frames | Schedules, person-gated crops, lower sampling, frame dropping in live mode, benchmark first. |
 
 ## 13. Open questions
 
@@ -279,3 +380,7 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | OQ-3 | Which point of a bounding box decides zone membership? | Bottom-center of the box (approximate foot position). |
 | OQ-4 | Should an incident be opened on entry when "alert on entry" is off? | No. Entry and exit events are still recorded. |
 | OQ-5 | Which OpenAI-compatible model is the default? | Decide in Phase 3 based on structured output support and cost. Must support JSON schema or JSON mode. |
+| OQ-6 | Which detector family: RF-DETR (MIT repository) or Ultralytics YOLO (repository becomes AGPL-3.0)? | Keep RF-DETR until the team decides. The adapter boundary makes the switch small. See [DETECTION_PIPELINE.md](../technical/DETECTION_PIPELINE.md) section 9. (OD-1) |
+| OQ-7 | Who trains the specialist detectors, and on what hardware? | The frontend owner can own the `ml/` track after phase 3, using a free notebook GPU. Needs confirmation. |
+| OQ-8 | Which camera will be used for the live demo? | A team-owned IP camera, a phone streaming RTSP, or the local RTSP simulator. |
+| OQ-9 | Should the alert webhook be in the demo? | Off by default. Optional. |

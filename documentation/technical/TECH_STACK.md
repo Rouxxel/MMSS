@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [PRD.md](../product/PRD.md) |
 
@@ -36,12 +36,21 @@ This document lists the technologies MMSS uses, why each was chosen, and the lic
 | Database driver | psycopg 3 | LGPL-3.0 (dynamic use is MIT-compatible) | PostgreSQL driver |
 | Database | PostgreSQL 17 or newer | PostgreSQL License | Sessions, runs, detections, events, incidents, findings, reviews, job queue |
 | Video decoding | OpenCV (`opencv-python-headless`) | Apache-2.0 | Metadata, frame extraction, JPEG encoding |
-| Object detection | RF-DETR (`rfdetr`), Nano or Small COCO checkpoint | Apache-2.0 (verify per checkpoint, see 6.2) | Person detection |
+| Object detection (detector bank) | RF-DETR (`rfdetr`): pretrained COCO base model for `general`, team fine-tuned models for `weapons`, `hazards`, `signs` | Apache-2.0 code. Base models Apache-2.0. Fine-tuned weights inherit dataset terms (see 6.4). | Person, animal, vehicle, and specialist candidate detection |
+| Face detection (redaction only) | YuNet through OpenCV `FaceDetectorYN` | MIT (weights from the OpenCV model zoo) | Finds faces to blur. No recognition. |
+| License plate detection (redaction only) | RF-DETR fine-tuned on a licensed plate dataset, with a vehicle lower-band fallback | Depends on dataset | Finds plates to blur |
+| Second-opinion detector | Larger RF-DETR variant on a full-resolution crop. Optional zero-shot detector (for example OWLv2). Check the model card license before use. | Apache-2.0 for RF-DETR base models | Verification of candidates |
 | Deep learning runtime | PyTorch, CPU build | BSD-3 | Runs RF-DETR |
 | Tracking | ByteTrack from Roboflow `trackers` | Apache-2.0 | Anonymous within-video tracking |
 | CV utilities | Roboflow `supervision` | MIT | `Detections` container, box and label annotators for evidence frames |
 | Zone geometry | Shapely | BSD-3 | Polygon validation and point-in-polygon tests |
 | LLM client | `openai` Python SDK with configurable `base_url` | Apache-2.0 | OpenAI-compatible chat completions with structured output |
+| Vision-language client | `openai` SDK with a multimodal model behind an OpenAI-compatible endpoint (hosted or local) | Apache-2.0 (SDK) | Candidate verification on redacted crops. Off by default. |
+| Live capture | OpenCV with the FFmpeg backend (RTSP over TCP), reader thread | Apache-2.0 | Camera input |
+| Secrets at rest | `cryptography` (Fernet) with `MMSS_SECRET_KEY` | Apache-2.0 / BSD | Encrypts camera URLs |
+| Alert webhook | `httpx` or `requests` | BSD / Apache-2.0 | One templated POST to the operator's endpoint. Optional. |
+| Model training (`ml/`) | `rfdetr` training API on a notebook or rented GPU | Apache-2.0 | Fine-tune specialist detectors |
+| Dev RTSP simulator | MediaMTX plus FFmpeg looping a test clip | MIT (MediaMTX) | Test live mode without a camera. Compose dev profile. |
 | Background jobs | PostgreSQL job table + dedicated worker process | n/a | Long-running analysis outside the API process |
 | Realtime updates | HTTP polling (TanStack Query `refetchInterval`) | n/a | Progress, new events, incident status |
 | File storage | Local Docker volume | n/a | Videos, frames, evidence images, reports |
@@ -82,7 +91,7 @@ The worker is a separate process, so pushing updates would need a message channe
 
 ### 3.6 Detection and tracking
 
-- **RF-DETR Nano or Small** is the default detector. The exact variant is chosen in the Phase 1 performance spike, based on frames per second on the demo laptop CPU. Only the COCO `person` class is kept in the MVP.
+- **RF-DETR Nano or Small** is the default detector. The exact variant is chosen in the Phase 1 performance spike, based on frames per second on the demo laptop CPU. The `general` adapter keeps person, animal, and vehicle classes, and COCO knife and baseball bat as low-trust candidates. Specialist classes come from the fine-tuned adapters. Faces and plates are handled by the redactor and are never saved as detections.
 - **ByteTrack** from Roboflow `trackers` assigns track IDs. If the `trackers` API does not fit, `supervision`'s built-in ByteTrack is the fallback. Both are permissively licensed.
 - The tracker's frame rate parameter is set to the sampling rate, not the source frame rate, so that its lost-track buffer is measured correctly.
 - The detector is behind a `Detector` protocol, so tests can use a scripted fake detector and the model can be swapped later.
@@ -148,14 +157,34 @@ Model weights are downloaded during `docker build` into the image, so no downloa
 | `LLM_TIMEOUT_SECONDS` | `20` | Per-request timeout |
 | `CORS_ORIGINS` | `http://localhost:3000` | Only needed if the API is called directly |
 | `LOG_LEVEL` | `INFO` | Logging level |
+| `HOST` | `127.0.0.1` | API listen address. Compose sets `0.0.0.0` inside the container; the published port is bound to `127.0.0.1`. |
+| `DETECTOR_BANK` | `config/detector_bank.json` | Adapters, groups, schedules, thresholds |
+| `FACE_MODEL_PATH` | `/models/yunet.onnx` | Face detector weights baked into the image |
+| `PLATE_MODEL` | `rfdetr-plates` | Plate detector name, or empty to use the fallback only |
+| `PLATE_FALLBACK` | `vehicle_lower_band` | Plate fallback behavior |
+| `REDACTION_PADDING` | `0.25` | Box expansion when blurring |
+| `REDACTION_HOLD_FRAMES` | `3` | Sampled frames to keep the last boxes |
+| `CONFIRM_K`, `CONFIRM_M` | `3`, `5` | Frames needed to confirm a candidate |
+| `VERIFY_CROP_REDETECT` | `true` | Run the second-opinion detector |
+| `VLM_ENABLED` | `false` | Enable vision-language verification |
+| `VLM_BASE_URL`, `VLM_API_KEY`, `VLM_MODEL` | (empty) | Multimodal endpoint. Key is a secret. |
+| `VLM_TIMEOUT_SECONDS` | `30` | Per-request timeout |
+| `VLM_MAX_CALLS_PER_MINUTE` | `6` | Rate limit |
+| `ALERT_WEBHOOK_URL` | (empty) | Optional operator webhook. Empty means off. |
+| `LIVE_ENABLED` | `false` | Enable live sources |
+| `MMSS_ACCESS_TOKEN` | (empty) | Required for live mode. Secret. |
+| `MMSS_SECRET_KEY` | (empty) | Required for live mode. Encrypts camera URLs. Secret. |
+| `MAX_LIVE_SOURCES` | `1` | Concurrent live runs |
+| `LIVE_PREROLL_SECONDS` | `10` | In-memory redacted frames kept for evidence |
+| `RETENTION_DAYS` | `7` | Delete live data after this many days |
 
 An `.env.example` with these keys and no secrets is committed. `.env` is already ignored by `.gitignore`.
 
 ## 6. Licensing decisions
 
-### 6.1 Rejected: Ultralytics YOLO
+### 6.1 Not used by default: Ultralytics YOLO (see OD-1)
 
-The blueprint proposes a YOLO-family detector. The common way to use one is the `ultralytics` package, which is licensed under AGPL-3.0. Ultralytics states that using it without an Enterprise License requires open-sourcing the entire project under AGPL-3.0 ([Ultralytics License](https://www.ultralytics.com/license)). That conflicts with the repository's MIT license, so MMSS does not depend on it.
+The blueprint proposes a YOLO-family detector. The common way to use one is the `ultralytics` package, which is licensed under AGPL-3.0. Ultralytics states that using it without an Enterprise License requires open-sourcing the entire project under AGPL-3.0 ([Ultralytics License](https://www.ultralytics.com/license)). That conflicts with the repository's MIT license, so MMSS does not depend on it unless the team chooses option B in OD-1 (section 6.5).
 
 ### 6.2 Chosen: RF-DETR + supervision + trackers
 
@@ -181,7 +210,7 @@ The blueprint proposes a YOLO-family detector. The common way to use one is the 
 
 | Area | Alternative | Why not chosen |
 | --- | --- | --- |
-| Detector | Ultralytics YOLO | AGPL-3.0 conflicts with MIT (section 6.1). |
+| Detector | Ultralytics YOLO | AGPL-3.0 conflicts with MIT. Open decision OD-1 (section 6.5). |
 | Detector | YOLOX (Apache-2.0) | Viable, but less maintained tooling and no direct `supervision` integration. Kept as a fallback. |
 | Detector | Hugging Face `transformers` DETR or RT-DETR | Viable and permissive, but heavier and slower on CPU for this use. |
 | Tracker | DeepSORT | Uses appearance embeddings. Unneeded and closer to re-identification, which is out of scope. |
@@ -190,3 +219,21 @@ The blueprint proposes a YOLO-family detector. The common way to use one is the 
 | Realtime | WebSockets | Needs a worker-to-API channel. Polling is enough for the MVP (section 3.4). |
 | Database | SQLite | Simpler, but concurrent writes from API and worker plus `SKIP LOCKED` job claiming favor Postgres. |
 | Overlay | Server-rendered annotated video | Needs re-encoding, larger storage, no toggle. |
+
+### 6.4 Specialist model data (new in 0.2)
+
+- Weights fine-tuned on a dataset carry that dataset's terms. Before training, record each dataset's license, source, class list, and whether derived weights may be redistributed in `ml/datasets/MANIFEST.md`. Drop datasets with unclear terms.
+- Publish each model with a model card listing training data, licenses, metrics, and known failures.
+- Weights are not committed to the repository. The Docker build downloads them from a pinned URL and checks a SHA-256 hash.
+- Face detector weights (YuNet) are MIT licensed. Record the file hash.
+
+### 6.5 Open decision OD-1: detector family
+
+The team has two valid options. Both satisfy the hackathon's open-source license rule.
+
+| Option | Repository license | Effect |
+| --- | --- | --- |
+| A (current) | MIT | RF-DETR everywhere. More training work for weapons, fire, and signs. |
+| B | AGPL-3.0 | Ultralytics YOLO. Easiest training and many public weights. The whole repository must be released under AGPL-3.0. |
+
+The pipeline depends only on the `Detector` protocol. Switching means one adapter, one dependency, and the LICENSE file. Decide before B5 (Phase 5 starts). Details: [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md) section 9.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
 | Related | [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md) section 6, [PRD.md](PRD.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 6 |
 
@@ -122,3 +122,42 @@ These match the scenario tests and are useful for development and for a longer w
 - [ ] If the LLM is used, its output for the demo incident has been reviewed for tone and grounding.
 - [ ] Browser zoom, window size, and dark theme checked for readable recording.
 - [ ] Sample video consent and license recorded in `sample-videos/README.md`.
+
+## 6. Expanded demo (only after the expansion phases pass)
+
+The primary demo in sections 1 to 5 stays the guaranteed one. Expanded scenarios are added only for features that have measured metrics and have run reliably. Each one has a scripted fallback so the video can be recorded even if the real model is weak.
+
+### 6.1 Privacy first
+
+Add 15 seconds to the main demo: play the clip and show that faces and plates are blurred in the overlay, in the evidence frames, and in the report. Show the "Privacy filter on" badge and the redaction counts on the run.
+
+### 6.2 Scenarios
+
+| ID | What to show | Footage | Fallback | Expected |
+| --- | --- | --- | --- | --- |
+| D-2 | Animal in a zone | Licensed clip or a team pet, with consent of the owner | Scripted detections | `animal_presence` incident, priority Low |
+| D-3 | Hazard label on a drum or box | Print a hazard pictogram and stick it on a box or drum in a space the team controls | Scripted detections | `hazard_label` incident with "attached to: drum" (or box), priority Medium for radioactive or biohazard |
+| D-4 | Smoke-like region | Licensed clip. Do not make smoke or fire for the demo. | Scripted detections | `fire_or_smoke` incident, priority Medium or High depending on the verdict |
+| D-5 | Weapon-like object candidate | An obviously inert prop (foam, toy, or a harmless tool) held by a consenting team member in a private, controlled space | Scripted detections | `weapon_candidate` incident. Show the verification card with alternatives. Show the alert. Show the operator acknowledging it. |
+| D-6 | Live camera | A team-owned camera, a phone streaming RTSP, or the local RTSP simulator | Local RTSP simulator looping the main demo clip | Live view with blurred frames, events and an alert in real time, then stop |
+
+Rules for D-5: never film in a public place, never use anything that could alarm bystanders, and tell everyone present what is being recorded. Say in the video that the output is a candidate and that a person decides.
+
+### 6.3 Expanded walkthrough (after step 12 of section 3)
+
+| Step | Screen | What to show |
+| --- | --- | --- |
+| 13 | Workspace | Switch the class legend on: people, animals, hazards, candidates. Each class has a label and a color. |
+| 14 | Alerts banner | An alert appears. Read it aloud: "Review recommended... Automated check: inconclusive." |
+| 15 | Investigation | Verification card: second-opinion result, optional model description, alternative explanations. |
+| 16 | Investigation | Acknowledge the alert and the incident. Show both as Human decision. |
+| 17 | Sources | Add a camera (or the simulator), show the authorization checkbox, run the connection test, show the blurred preview. |
+| 18 | Live workspace | Start the live run. Show frames per second, source health, and a live event. Stop the run. |
+
+### 6.4 Extra checklist for the expanded demo
+
+- [ ] Every class shown has measured metrics in the README, or is clearly marked as scripted.
+- [ ] The vision-language model is off, or a local model is used, and the video says which.
+- [ ] No unblurred face or plate appears anywhere in the recording (check frame by frame in the editor).
+- [ ] The camera used in the live scene belongs to the team and everyone visible has agreed.
+- [ ] The script says "possible", "candidate", and "review recommended". It never says "armed", "threat", or "suspect".

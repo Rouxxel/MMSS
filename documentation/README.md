@@ -29,6 +29,8 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | [TECH_STACK.md](technical/TECH_STACK.md) | Technologies, rationale, licensing decisions, configuration |
 | [DATA_CONTRACTS.md](technical/DATA_CONTRACTS.md) | Schemas, enums, invariants |
 | [API.md](technical/API.md) | REST endpoints, errors, polling |
+| [DETECTION_PIPELINE.md](technical/DETECTION_PIPELINE.md) | How objects are detected: the cascade, detector bank, classes, verification, policy, alerts, training plan |
+| [LIVE_SOURCES.md](technical/LIVE_SOURCES.md) | Live cameras: authorization, credentials, ingestion, retention, access gate, testing without a camera |
 | [AGENTS.md](../AGENTS.md) (repo root) | Runtime agents, orchestrator, LLM guardrails, priority policy |
 
 ### quality/
@@ -36,6 +38,7 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | Document | Contents |
 | --- | --- |
 | [SAFETY_AND_PRIVACY.md](quality/SAFETY_AND_PRIVACY.md) | Prohibited capabilities, language rules, data handling |
+| [PRIVACY_REDACTION.md](quality/PRIVACY_REDACTION.md) | Face and license plate blurring: design, fail-closed rules, evaluation |
 | [TESTING_STRATEGY.md](quality/TESTING_STRATEGY.md) | Test levels, property tests, scenario tests |
 
 ### plans/
@@ -51,8 +54,8 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | `.kiro/steering/` | `product.md`, `architecture.md`, `coding-standards.md`, `ai-safety.md` (always included); `event-contracts.md` (included when editing contracts) |
 | `.kiro/specs/mmss-backend/` | `requirements.md`, `design.md`, `tasks.md` for Plan A |
 | `.kiro/specs/mmss-frontend/` | `requirements.md`, `design.md`, `tasks.md` for Plan B |
-| `.kiro/hooks/` | `backend-tests.json`, `contract-sync.json`, `frontend-checks.json`, `safety-language-check.json` (all run on file save) |
-| `.kiro/skills/` | 16 on-demand skills. Backend: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing`. Shared: `mmss-safety-review`, `mmss-team-workflow`. |
+| `.kiro/hooks/` | `backend-tests.json`, `contract-sync.json`, `frontend-checks.json`, `safety-language-check.json`, `redaction-guard.json` (all run on file save) |
+| `.kiro/skills/` | 20 on-demand skills. Backend: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-specialist-detection`, `mmss-redaction-privacy`, `mmss-live-sources-alerts`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-live-alerts-ui`, `mmss-frontend-testing`. Shared: `mmss-safety-review`, `mmss-team-workflow`. |
 
 ## Decisions made while writing these documents
 
@@ -68,6 +71,15 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | D-8 | Video timestamps are the only time axis; wall-clock display is optional and labeled simulated. | Blueprint examples mixed `21:43:12` and `00:12`. |
 | D-9 | Pause and resume of a run is a stretch goal; MVP has start, cancel, and re-run. | Pausing a background job adds state handling with little demo value. |
 | D-10 | Only structured text goes to the LLM; no frames. | Privacy and cost. |
+| D-11 | Live cameras are in scope, in a late phase, for cameras the operator owns or is authorized to use. No discovery, no scanning, no public camera lists. | A camera reachable from the internet is not a camera you may use. Live adds secrets, retention, and an access gate, so it comes last. |
+| D-12 | Faces and license plates are blurred in memory before anything is stored, shown, or sent. Redaction is fail-closed and cannot be turned off. | Privacy by default. Makes live use and model egress defensible. |
+| D-13 | Detection is done by local trained detectors on every sampled frame (a "detector bank"). Language models never see every frame. | Cost, latency, privacy, repeatability. YOLO is one detector family; see D-17. |
+| D-14 | Escalation ladder: detect, confirm over k of m frames, rules, second-opinion detector, optional vision-language check on blurred crops, alert, human review. | Fewer false alarms and an honest account of uncertainty. |
+| D-15 | Alerts go to the operator (in-app, optional own webhook) only. No emergency calls, sirens, or locks. A model's verdict feeds a fixed policy table and cannot dismiss or create incidents. | A model can be wrong. A person decides. |
+| D-16 | Weapons, fire, smoke, and hazard labels are reported as candidates about objects, with wording rules and new prohibited terms. | Avoids labeling people and avoids false certainty. |
+| D-17 | Open decision OD-1: RF-DETR (repository stays MIT) or Ultralytics YOLO (repository becomes AGPL-3.0). Default is RF-DETR until decided. | Licensing. Decide before Phase 5. |
+| D-18 | Plans are phased with `[ ]` subtasks. Spec `tasks.md` files hold phase-level checkboxes only. | One place to tick subtasks, no drift. |
+| D-19 | The `general` detector reads the raw frame once, in memory, and shares its boxes with the redactor. Everything that stores, serves, or sends pixels uses the redacted frame. | Avoids running the same model twice. Boxes are not pixels. |
 
 ## Blueprint issues to resolve outside these docs
 
@@ -77,14 +89,18 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 - `.kiro/agents/*.md` for custom development agents: confirm the format your Kiro version supports before relying on it in the write-up.
 - The root `README.md` still says "A system of sorts" and should be replaced with a project overview, setup steps, and limitations before submission.
 
-## Open spec gaps (found while writing the skills)
+## Open spec gaps
 
-These are small inconsistencies or untested assumptions. Each has an owner task. Resolve them with a failing test first, then update the affected document in the same commit.
+Small inconsistencies or untested assumptions. Each has an owner subtask. Resolve with a failing test first, then update the affected document in the same commit. Tick the box when closed.
 
-| ID | Gap | Task | Where it is described |
-| --- | --- | --- | --- |
-| G-1 | Event `sequence` order versus events that are confirmed late but carry earlier timestamps (entry, exit, track lost). Numbering at emission time breaks INV-2 and `after_sequence` polling. Proposed fix: a hold-back buffer that releases events below a watermark. | B10 | `.kiro/skills/mmss-zones-events/SKILL.md` |
-| G-2 | A dwell threshold crossed while the zone state is `ExitingPending`. ARCHITECTURE section 5.2 says dwell keeps counting but the diagram emits the event only from `Inside`. Could place a dwell event after its own exit (INV-4). | B10 | same |
-| G-3 | Whether Next.js `rewrites()` buffer or truncate large request bodies (documented default 10 MB for proxied bodies). Uploads up to 500 MB and Range seeking must be tested through the proxy. May require CORS on the API. | F4 | `.kiro/skills/mmss-nextjs-app/SKILL.md` |
-| G-4 | The template `DOCKERFILE` checks `/`, starts the API without migrations, and `config_file.json` listens on `0.0.0.0` even for local runs (NFR-8 says localhost by default). | B1 | `.kiro/skills/mmss-docker-compose/SKILL.md` |
-| G-5 | `secure_file_io` has no streaming writer, so large uploads need a small helper that keeps the same path confinement. | B5 | `.kiro/skills/mmss-fastapi/SKILL.md` |
+| ID | Gap | Subtask | Where described | Closed |
+| --- | --- | --- | --- | --- |
+| G-1 | Event `sequence` order versus events confirmed late with earlier timestamps. Proposed fix: hold-back buffer with a watermark. | B3.9 | ARCHITECTURE section 5.4, `mmss-zones-events` | [ ] |
+| G-2 | A dwell threshold crossed while the zone state is `ExitingPending`. | B3.8 | ARCHITECTURE section 5.2, `mmss-zones-events` | [ ] |
+| G-3 | Whether Next.js `rewrites()` truncate large request bodies. Test 100 MB+ uploads and Range seeking. May need CORS on the API. | F2.3 | `mmss-nextjs-app` | [ ] |
+| G-4 | Template `DOCKERFILE` health check path, missing migrations, and `0.0.0.0` default host. | B0.4, B0.5 | `mmss-docker-compose` | [ ] |
+| G-5 | `secure_file_io` has no streaming writer. | B1.3 | `mmss-fastapi` | [ ] |
+| G-6 | Detector family (RF-DETR with MIT, or Ultralytics YOLO with AGPL-3.0). | B5.0 | TECH_STACK section 6.5 | [ ] |
+| G-7 | No confirmed permissive pretrained models for plates, weapons, fire, smoke, or hazard labels. Training and dataset licenses are required. | M.2 to M.8 | DETECTION_PIPELINE section 3 | [ ] |
+| G-8 | Who owns the model track (`ml/`). | M.0 | PRD OQ-7 | [ ] |
+| G-9 | Real RTSP behavior depends on the OpenCV build and the camera. Verify FFmpeg option strings and reconnect behavior. | B7.4 | LIVE_SOURCES section 4 | [ ] |

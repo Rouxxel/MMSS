@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
 | Related | [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) section 4 (invariants), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md), [AGENTS.md](../../AGENTS.md) |
 
@@ -26,8 +26,8 @@ The simulator makes MMSS unusually testable: the same video and configuration ca
 Commands (to be finalized during setup):
 
 ```text
-cd backend;  uv run pytest -m "not slow and not llm"
-cd backend;  uv run pytest -m slow
+cd backend;  python -m pytest -m "not slow and not llm"
+cd backend;  python -m pytest -m slow
 cd frontend; npm run lint; npm run typecheck; npx vitest --run
 ```
 
@@ -140,14 +140,91 @@ Planned hooks (defined during Phase 1 and documented only once they exist):
 
 | Hook | Trigger | Action |
 | --- | --- | --- |
-| Backend tests | Save of `backend/**/*.py` | `uv run pytest -m "not slow and not llm" -q` |
+| Backend tests | Save of `backend/**/*.py` | `python -m pytest -m "not slow and not llm" -q` |
 | Frontend checks | Save of `frontend/**/*.{ts,tsx}` | `npm run lint` and `npm run typecheck` |
-| Contract sync | Save of `backend/app/schemas/**` | Regenerate OpenAPI and TypeScript types; fail if the frontend no longer type-checks |
+| Contract sync | Save of `backend/src/models/**` | Regenerate OpenAPI and TypeScript types; fail if the frontend no longer type-checks |
 
 ## 9. Definition of done for a task
 
 - Unit tests for new logic, and a property test where an invariant applies.
 - Relevant scenario tests still pass.
-- Ruff, mypy (strict modules), ESLint, and `tsc` pass.
+- pylint, ESLint, and `tsc` pass.
 - Contracts changed? `schema_version` reviewed and [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) updated.
 - No prohibited capability or language introduced ([SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md)).
+
+## 10. Additions in version 0.2
+
+### 10.1 New test doubles
+
+| Double | Replaces | Behavior |
+| --- | --- | --- |
+| `FakeRedactor` | Face and plate detectors | Takes scripted boxes per frame, applies the real pixelation, returns a real `RedactedFrame`. Can be scripted to raise. |
+| `FakeDetector` (multi-group) | Detector bank | Script entries carry `object_group`, `class_name`, `confidence`, box. Lets scenario tests describe a smoke region or a hazard label without footage. |
+| `FakeLiveSource` | `RtspVideoSource` | Yields scripted frames with scripted gaps, drops, and disconnects, under a fake clock. |
+| `StubVisionClient` | Vision-language client | Scripted verdicts, including invalid JSON, prohibited terms, identity terms, timeouts, and slow responses. |
+| Local webhook receiver | Operator webhook | A test HTTP server that records requests. |
+| Local RTSP simulator (optional, `slow`) | A camera | MediaMTX and FFmpeg loop a synthetic clip. |
+
+### 10.2 Additional unit and integration tests
+
+| Area | Cases |
+| --- | --- |
+| Redaction | Pixels inside scripted boxes are pixelated, outside unchanged. Padding applied. Hold frames keep a box for N frames. Plate fallback blurs the lower vehicle band. Redaction raising drops the frame and counts it. More than 5% failures fails the run. Storage, API, and vision client reject non-`RedactedFrame` input. |
+| Leak check | After a scripted run, every JPEG on disk and every API image response was produced by the redactor (checked by a marker the redactor embeds in test mode). |
+| Detector bank | Unavailable adapter reported by `/api/detectors`. Schedules respected (an adapter with `every_n_frames = 5` runs on frames 0, 5, 10). Class-wise NMS merges duplicates. Boxes scaled to source pixels. |
+| Class registry | Unknown `class_name` for a group is rejected. Faces and plates cannot be created as detections. |
+| Confirmation | A candidate needs k of m frames. A single-frame spike creates nothing. Clearing after `clear_after_seconds`. |
+| Association | Hazard label at least 60% inside a host gets `attached_to`. Below 60% does not. Highest share wins. Weapon-like candidate overlapping a person box records `overlaps_track_id`. |
+| Policy v2 | Every row P-1 to P-11, including the boundary between P-1 and P-2, and that `not_confirmed` yields `low` and never dismisses. |
+| Verification | Crop re-detect verdicts. VLM validation failure retries once then stores `unavailable`. Rate limit enforced. Cache hit within `reverify_interval_seconds`. Disagreement between methods gives `inconclusive`. A verdict never changes an incident status. |
+| Alerts | Created when an incident opens at medium or higher. Updated after verification. Text equals the fixed template. Webhook off by default. With webhook on, exactly one POST with the template text and nothing else. Acknowledging an alert does not change the incident status. |
+| Sources | Create without authorization returns 422. Responses never contain credentials. URL stored encrypted (database value is not the plain URL). Delete with an active run returns 409. |
+| Live | Reader keeps only the latest frame. Slow consumer drops frames and delay stays bounded. Reconnect backoff sequence. Source status transitions. Stop request ends the run and closes incidents. Retention sweep deletes old live data only. |
+| Auth | Endpoints return 401 without the cookie when a token is configured. Login with the wrong token fails without hints. Live start returns `live-disabled` when token or secret key is missing. |
+| Import boundaries | `events/`, `zones/`, `incidents/`, `perception/`, `alerts/templates` import neither `llm/`, `verification/` clients, `openai`, `requests`, `httpx`, `cv2`, nor `sqlalchemy`. |
+
+### 10.3 Additional property tests
+
+| ID | Property | Invariant |
+| --- | --- | --- |
+| P-15 | Pixelation changes only pixels inside padded boxes, and output shape equals input shape | INV-13 |
+| P-16 | For any sequence of detections, a candidate exists only after at least k hits in some window of m frames | Confirmation |
+| P-17 | For random host and label boxes, `attached_to` is set iff the inside share is at least 0.6, and it names the host with the highest share | Association |
+| P-18 | Policy v2 is total (every rule and verdict combination yields a priority) and a `not_confirmed` verdict never yields a priority above that of `inconclusive` | INV-18, INV-19 |
+| P-19 | With a consumer slower than the producer, the number of frames waiting never exceeds 1 and the age of processed frames stays below the limit | Live |
+| P-20 | The alert message for any combination of level, label, camera, time, and verdict equals the template output and contains no prohibited term | INV-16 |
+
+### 10.4 Additional scenario tests
+
+Scripted versions run on every merge. Real-footage versions are marked `slow` and use inert props, licensed clips, or are skipped when no footage exists.
+
+| ID | Scenario | Expected |
+| --- | --- | --- |
+| S-11 | A dog crosses a zone that lists `animal` | `candidate_detected` (animal), one `animal_presence` incident, priority `low` (P-11) |
+| S-12 | Firearm-like candidate for 6 consecutive frames; stub VLM returns `confirmed`; detector confidence 0.7 | One incident, priority `high` (P-4), urgent alert with "Automated check: confirmed" |
+| S-13 | Same candidate for 1 frame in 5 | No candidate, no incident |
+| S-14 | Same candidate, stub VLM returns `inconclusive` | Priority `medium` (P-5), notice alert |
+| S-15 | Same candidate, stub VLM returns invalid output twice | Verification `unavailable`, priority `medium`, alert still created |
+| S-16 | Smoke-like region persists for 5 s; no VLM | `fire_or_smoke` incident, priority `medium` (P-8) |
+| S-17 | Radioactive label inside a drum box | `hazard_label` incident, `attached_to` drum, priority `medium` (P-9) |
+| S-18 | Flammable label with no host box | `attached_to` null, priority `low` (P-10) |
+| S-19 | Redaction raises on 2 of 100 frames | Those frames dropped and counted, run completes. On 10 of 100 the run fails. |
+| S-20 | Live source drops for 12 s then returns | Status `degraded` then `offline` then `online`. Run continues. No frames stored during the gap. |
+| S-21 | Live analysis slower than the camera | Frames dropped, frame age bounded, no growing delay |
+| S-22 | Webhook configured, urgent alert | Exactly one POST with the template text |
+| S-23 | Person in a restricted zone, plates and faces present in the clip | Incident as in S-3. Every stored image has faces and plates blurred. |
+
+### 10.5 Model evaluation (not unit tests)
+
+Measured in `ml/eval/` and published in the README and model cards:
+
+- Per class: precision and recall at the chosen threshold on held-out images, plus false alarms per hour on the team's negative clips.
+- Redaction: recall by face size and plate distance on the labeled set (PRIVACY_REDACTION section 7).
+- Performance: milliseconds per frame per adapter on the demo laptop (benchmark script).
+- A class without measured metrics is shown as unavailable.
+
+### 10.6 Definition of done additions
+
+- Any code path that writes, serves, or sends an image has a test proving it needs a `RedactedFrame`.
+- Any new alert or title text has a snapshot test and a prohibited-term test.
+- Any new detector adapter has a `FakeDetector` scenario test and a documented evaluation.

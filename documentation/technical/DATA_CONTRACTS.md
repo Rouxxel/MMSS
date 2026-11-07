@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Contract schema version | `1.0` |
 | Last updated | 2026-11-07 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md) |
 
-These contracts are the shared language between the pipeline, the orchestrator, the agents, the API, and the frontend. The Pydantic models in `backend/app/schemas/` are the source of truth. This document describes them. If the two disagree, fix whichever is wrong and update both in the same change.
+These contracts are the shared language between the pipeline, the orchestrator, the agents, the API, and the frontend. The Pydantic models in `backend/src/models/` are the source of truth. This document describes them. If the two disagree, fix whichever is wrong and update both in the same change.
 
 ---
 
@@ -16,7 +16,7 @@ These contracts are the shared language between the pipeline, the orchestrator, 
 | Topic | Rule |
 | --- | --- |
 | Field names | `snake_case` in JSON and Python. The frontend uses the generated types as-is. |
-| IDs | Prefixed ULIDs, for example `ses_01JC8Z...`. Prefixes: `ses` session, `vid` video, `zon` zone, `run` analysis run, `det` detection, `evt` event, `inc` incident, `fnd` agent finding, `rpt` report, `rev` review, `job` job. ULIDs sort by creation time. |
+| IDs | Prefixed ULIDs, for example `ses_01JC8Z...`. Prefixes: `ses` session, `vid` video, `zon` zone, `run` analysis run, `det` detection, `evt` event, `inc` incident, `fnd` agent finding, `rpt` report, `rev` review, `job` job, `src` source, `ver` verification, `alr` alert. ULIDs sort by creation time. |
 | Track IDs | Integers assigned by the tracker. Unique within a run only. Never reused within a run. |
 | Frame references | `{ "run_id": "...", "frame_number": 120 }`. A frame has no separate ID. |
 | Time | `video_timestamp_seconds` is a float (seconds from video start, 3 decimal places). Wall-clock fields (`created_at`, etc.) are ISO 8601 UTC strings. |
@@ -32,23 +32,32 @@ These contracts are the shared language between the pipeline, the orchestrator, 
 | --- | --- |
 | `SessionStatus` | `created`, `video_uploaded`, `ready`, `processing`, `completed`, `failed` |
 | `RunStatus` | `queued`, `processing`, `investigating`, `completed`, `completed_with_errors`, `failed`, `cancelled` |
-| `ObjectClass` | `person` (MVP); `car`, `truck`, `bicycle`, `motorcycle`, `bus`, `dog`, `cat` (stretch) |
-| `EventType` | `track_started`, `zone_entry`, `zone_dwell_threshold_exceeded`, `zone_exit`, `track_ended` |
+| `ObjectGroup` | `person`, `animal`, `vehicle`, `firearm_candidate`, `bladed_candidate`, `blunt_candidate`, `fire`, `smoke`, `hazard_label`, `hazard_host` |
+| `class_name` | String validated against the class registry (see [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md) section 4). Faces and license plates are not part of the registry. |
+| `EventType` | `track_started`, `candidate_detected`, `zone_entry`, `zone_dwell_threshold_exceeded`, `zone_exit`, `candidate_cleared`, `track_ended` |
 | `ZoneExitReason` | `left_zone`, `track_lost`, `video_end` |
-| `RuleId` | `restricted_entry`, `prolonged_presence` |
+| `RuleId` | `restricted_entry`, `prolonged_presence`, `weapon_candidate`, `fire_or_smoke`, `hazard_label`, `animal_presence` |
 | `ReviewPriority` | `low`, `medium`, `high` |
 | `IncidentStatus` | `open`, `pending_analysis`, `analyzing`, `awaiting_human_review`, `analysis_incomplete`, `acknowledged`, `dismissed` |
-| `AgentName` | `vision_analysis`, `behavior_analysis`, `safety_risk_assessment`, `incident_investigator` |
+| `AgentName` | `vision_analysis`, `visual_verification`, `behavior_analysis`, `safety_risk_assessment`, `incident_investigator` |
 | `AgentStatus` | `completed`, `failed`, `skipped` |
-| `GenerationMethod` | `deterministic`, `llm`, `template_fallback` |
+| `GenerationMethod` | `deterministic`, `llm`, `vlm`, `template_fallback` |
 | `RecommendedNextStep` | `human_review_recommended`, `human_review_optional`, `no_action_suggested` |
 | `InterpretationConfidence` | `low`, `medium`, `high` |
 | `ReviewAction` | `acknowledge`, `dismiss`, `annotate` |
 | `DismissReason` | `authorized_activity`, `detection_error`, `tracking_error`, `not_relevant`, `other` |
-| `JobType` | `analyze_run`, `investigate_incident` |
+| `JobType` | `analyze_run`, `live_run`, `verify_incident`, `investigate_incident` |
 | `JobStatus` | `queued`, `running`, `succeeded`, `failed`, `cancelled` |
+| `SessionSourceType` | `file`, `live` |
+| `RunMode` | `file`, `live` |
+| `SourceKind` | `rtsp`, `http_mjpeg`, `file_loop` |
+| `SourceStatus` | `connecting`, `online`, `degraded`, `offline` |
+| `VerificationMethod` | `crop_redetect`, `vlm` |
+| `VerificationVerdict` | `confirmed`, `not_confirmed`, `inconclusive`, `unavailable` |
+| `AlertLevel` | `notice`, `urgent` |
+| `AlertStatus` | `active`, `acknowledged`, `dismissed` |
 
-Event type ordering for ties at the same timestamp (used when assigning `sequence`): `track_started` < `zone_entry` < `zone_dwell_threshold_exceeded` < `zone_exit` < `track_ended`. Ties within the same type are broken by `track_id`, then `zone_id`.
+Event type ordering for ties at the same timestamp (used when assigning `sequence`): `track_started` < `candidate_detected` < `zone_entry` < `zone_dwell_threshold_exceeded` < `zone_exit` < `candidate_cleared` < `track_ended`. Ties within the same type are broken by `track_id`, then `zone_id`. Fields added in version 0.2 (section 5) are part of the contract.
 
 ## 3. Entities
 
@@ -418,3 +427,146 @@ These hold for every run. They are the basis for the property-based tests in [TE
 | INV-10 | Every timestamp that appears in a report also appears on an event or evidence frame of that incident. |
 | INV-11 | Re-running with identical config and inputs produces identical detections, events (excluding IDs and wall-clock fields), incidents, and priorities. |
 | INV-12 | Raising a zone's dwell threshold never increases the number of `prolonged_presence` incidents for that zone. |
+
+## 5. Additions in version 0.2
+
+Live sources, specialist detection, verification, and alerts add the following. They are part of the contract. The contract is not frozen until the M0 milestone.
+
+### 5.1 Session and run
+
+| Entity | Added fields |
+| --- | --- |
+| Session | `source_type` (`SessionSourceType`, default `file`), `source_id` (nullable, set for `live`) |
+| AnalysisRun | `mode` (`RunMode`) |
+| AnalysisRun.config | `detector_bank`: list of `{ name, model, groups, every_n_frames, thresholds }`; `confirm_k`, `confirm_m`, `clear_after_seconds`; `redaction`: `{ face_model, plate_mode ("model" or "fallback"), padding, hold_frames }`; `verification`: `{ crop_redetect, vlm_enabled, vlm_model }`; `alerts`: `{ min_priority, webhook_enabled }`; `policy_version` (`"policy-v2"`) |
+| AnalysisRun.progress | For `live` runs `frames_total` and `percent` are null. Added: `elapsed_seconds`, `dropped_frames` |
+| AnalysisRun.redaction_stats | Counts only: `frames_redacted`, `frames_dropped`, `faces_blurred`, `plates_blurred`. No coordinates. |
+
+### 5.2 Detection and event
+
+Detection (replaces the single `class_name: "person"` assumption):
+
+```json
+{
+  "detection_id": "det_01JC8Z...",
+  "run_id": "run_01JC8Z9...",
+  "frame_number": 570,
+  "video_timestamp_seconds": 19.0,
+  "captured_at": null,
+  "object_group": "hazard_label",
+  "class_name": "radioactive",
+  "confidence": 0.81,
+  "bounding_box": { "x1": 1180, "y1": 300, "x2": 1260, "y2": 380 },
+  "track_id": null,
+  "source_detector": "signs",
+  "attached_to": { "class_name": "drum", "confidence": 0.77, "bounding_box": { "x1": 1100, "y1": 260, "x2": 1340, "y2": 700 } },
+  "overlaps_track_id": null
+}
+```
+
+- `attached_to` is set only for `hazard_label`, and only when the label is at least 60% inside a host box.
+- `overlaps_track_id` is set only for weapon-like candidates whose box overlaps a person track's box. It is a position fact, not a statement about the person.
+- Faces and license plates never appear as detections or events.
+- `captured_at` is set in live mode only.
+
+Event changes:
+
+- `object_type` holds an `ObjectGroup` value. A new `class_name` field holds the class.
+- `captured_at` (live runs).
+- New attributes:
+
+| Event type | Attributes |
+| --- | --- |
+| `candidate_detected` | `detector`, `confirmations` (k reached), `window` (m), `peak_confidence`, `attached_to` (optional), `overlaps_track_id` (optional) |
+| `candidate_cleared` | `reason`: `absent` or `run_ended`, `duration_seconds` |
+
+### 5.3 Incident
+
+- `rules_triggered[]` may carry the new rule IDs. For candidate rules `threshold_seconds` and `measured_seconds` are null, and the entry adds `object_group`, `class_name`, `peak_confidence`, and `confirmations`.
+- Added: `verification_id` (latest, nullable), `alert_id` (nullable), `priority_policy` (`"policy-v2"`), `priority_provisional` (true until the Risk agent confirms the priority).
+- The incident `title` is a fixed template per rule, for example "Possible firearm-like object" or "Hazard label: radioactive on drum". Titles never contain words from the prohibited list.
+
+### 5.4 Source
+
+```json
+{
+  "schema_version": "1.0",
+  "source_id": "src_01JC8Z...",
+  "name": "Loading dock camera",
+  "kind": "rtsp",
+  "url_masked": "rtsp://***@192.168.1.20:554/stream1",
+  "has_credentials": true,
+  "authorization": { "confirmed": true, "confirmed_by": "Demo operator", "confirmed_at": "2026-11-20T09:00:00Z" },
+  "status": "online",
+  "last_frame_age_seconds": 0.4,
+  "created_at": "2026-11-20T09:00:00Z"
+}
+```
+
+- The create request carries the full `url` once. Responses never return it.
+- `authorization.confirmed` must be true to create a source.
+- ID prefix: `src`.
+
+### 5.5 Verification
+
+```json
+{
+  "schema_version": "1.0",
+  "verification_id": "ver_01JC8Z...",
+  "incident_id": "inc_01JC8Z...",
+  "method": "vlm",
+  "model": "example-vision-model",
+  "verdict": "inconclusive",
+  "confidence": "low",
+  "object_description": "A dark elongated object near the lower edge of the box.",
+  "visible_evidence": ["Elongated shape about 30 cm long"],
+  "alternative_explanations": ["Hand tool", "Umbrella handle"],
+  "evidence_frames": [{ "run_id": "run_01JC8Z9...", "frame_number": 570 }],
+  "generation": { "method": "vlm", "model": "example-vision-model", "prompt_version": "verify-v1", "latency_ms": 3120, "fallback_reason": null },
+  "created_at": "2026-11-20T09:01:12Z"
+}
+```
+
+- `method = crop_redetect` has no description fields (they are null) and `generation.method = deterministic`.
+- `verdict = unavailable` is stored when the check was skipped, timed out, or failed validation, with `generation.fallback_reason` set.
+- Text fields are validated: schema with `extra="forbid"`, 1 to 600 characters, no prohibited or identity terms. Descriptions describe the object, not people.
+- ID prefix: `ver`. The stored crop paths are internal and never returned.
+
+### 5.6 Alert
+
+```json
+{
+  "schema_version": "1.0",
+  "alert_id": "alr_01JC8Z...",
+  "incident_id": "inc_01JC8Z...",
+  "level": "urgent",
+  "status": "active",
+  "message": "Review recommended (urgent): possible firearm-like object at CAM-LOADING, 00:19.0. Automated check: inconclusive. Human review required.",
+  "channels": [
+    { "channel": "in_app", "delivered": true, "at": "2026-11-20T09:01:13Z" },
+    { "channel": "webhook", "delivered": false, "at": null, "error": "not configured" }
+  ],
+  "acknowledged_by": null,
+  "acknowledged_at": null,
+  "created_at": "2026-11-20T09:01:13Z",
+  "updated_at": "2026-11-20T09:01:13Z"
+}
+```
+
+- `message` comes from a fixed template. It is never written by a model.
+- `level`: `urgent` for high priority, `notice` for medium.
+- Acknowledging an alert is a human decision stored with the reviewer name. It does not change the incident status.
+- ID prefix: `alr`.
+
+### 5.7 New invariants
+
+| ID | Invariant |
+| --- | --- |
+| INV-13 | Every image stored on disk or returned by the API is the output of the redaction stage. |
+| INV-14 | A frame whose redaction did not complete is never stored, served, analyzed, or sent. |
+| INV-15 | Faces and license plates never appear as detections, events, or stored crops. |
+| INV-16 | Alert messages and incident titles come from fixed templates. |
+| INV-17 | Every image sent to a vision-language model is a redacted crop. |
+| INV-18 | `review_priority` is the output of policy `policy-v2` over structured inputs. No model text sets it. |
+| INV-19 | A verification verdict never lowers a priority below `low` and never changes an incident status. |
+| INV-20 | Source responses never contain the stream URL with credentials. |

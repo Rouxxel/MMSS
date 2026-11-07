@@ -2,96 +2,97 @@
 
 | Field | Value |
 | --- | --- |
-| Document version | 0.1 (draft) |
+| Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
-| Deadline | 2026-12-04, 2:00 PM Pacific Time (Devpost submission) |
-| Related | [PRD.md](PRD.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) |
+| Deadline | 2026-12-04, 2:00 PM Pacific Time (Devpost submission). Target: submit on Dec 3. |
+| Related | [PRD.md](PRD.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [IMPLEMENTATION_PLAN_BACKEND.md](../plans/IMPLEMENTATION_PLAN_BACKEND.md), [IMPLEMENTATION_PLAN_FRONTEND.md](../plans/IMPLEMENTATION_PLAN_FRONTEND.md) |
 
-The phases follow the blueprint. Two changes: the riskiest technical unknowns (CPU detection speed and LLM structured output) are tested in Phase 1 instead of later, and a thin end-to-end path is built before any screen is polished.
+Version 0.2 adds privacy redaction, specialist detection, verification, alerts, and live cameras. That is much more than version 0.1, and there are 26 days left. The roadmap protects the core demo first and adds the expansion in separate phases that can each be dropped.
 
 ---
 
-## Phase 1: Foundation and spikes (Nov 7 to Nov 11)
+## 1. Phases
 
-| Work | Notes |
+Both implementation plans use the same phase numbers. Each phase ends with a demo. Checklists live in the plans.
+
+| Phase | Name | Dates | Backend | Frontend | Demo at the end |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Foundation and contract | Nov 7 to 9 | Repo cleanup, infra, contract skeleton, stubs | Scaffold, theme, shell | Stack starts. Swagger lists every endpoint. Shell runs. |
+| 1 | Sessions, video, zones | Nov 10 to 13 | Sessions, upload, streaming, zones, presets | API layer, mocks, sessions, workspace shell, upload, player, zone editor | Create a session, upload, play, draw a zone |
+| 2 | Jobs, sampling, redaction | Nov 12 to 16 | Job queue, worker, sampler, face and plate redaction | Run controls and progress | Start a run. Frames are saved, blurred. Progress moves. |
+| 3 | Detection, events, incidents | Nov 15 to 20 | General detector, trackers, events, incident rules | Events, overlay, incident strip | Boxes and events on the demo clip. An incident opens. |
+| 4 | Agents, reports, review | Nov 19 to 23 | Orchestrator, agents, report, review, text LLM | Incident Center, investigation, review | **Gate G1.** Full zone demo works end to end. |
+| 5 | Specialist detection | Nov 24 to 28 | Detector bank, weapons, fire, smoke, hazard labels, hosts, policy-v2 | Class legend, candidate UI, privacy badge | Candidates appear with confidence and host object |
+| 6 | Verification and alerts | Nov 26 to 30 | Second opinion, VLM, alert dispatcher, webhook | Verification card, alerts banner and list | Alert appears, operator acknowledges |
+| 7 | Live sources | Nov 28 to Dec 1 | Sources, live runs, retention, access gate | Sources page, live view, login | Live view from a camera or the simulator |
+| 8 | Hardening and delivery | Nov 30 to Dec 2 | Evaluation, scenarios, docs | E2E, README, write-up, video | Recorded demo and submission package |
+| 9 | Stretch | Only if ahead | Model-requested verification, run comparison | Run comparison UI | Optional |
+
+A parallel **model track** (`ml/`) starts on Nov 12: dataset audit, label mapping, GPU training of the specialist detectors, evaluation, model cards. It feeds Phases 5 and 7. Suggested owner: the frontend owner, after Phase 3 of the frontend plan, because the backend plan is heavier. Needs confirmation.
+
+## 2. Gates
+
+| Gate | Date | Question | If no |
+| --- | --- | --- | --- |
+| G1 Core demo | Nov 23 | Does the zone demo (upload, blurred frames, person tracking, incident, agents, report, review) run 10 times in a row? | Stop all expansion work. Fix the core. |
+| G2 Expansion go/no-go | Nov 29 | Which specialist classes have measured metrics? Is the VLM path stable? Is live stable on the simulator? | Disable classes without metrics. Skip live on a real camera. |
+| G3 Feature freeze | Nov 30 | n/a | Bug fixes and delivery only. |
+| G4 Recording | Dec 2 | Demo reliability checklist passes | Record the core demo only. |
+
+## 3. Dependencies
+
+```mermaid
+flowchart LR
+    P0[P0 Foundation] --> P1[P1 Sessions, video, zones]
+    P1 --> P2[P2 Jobs, sampling, redaction]
+    P2 --> P3[P3 Detection, events, incidents]
+    P3 --> P4[P4 Agents, reports, review]
+    P4 --> G1{G1 Core demo}
+    G1 --> P5[P5 Specialist detection]
+    P5 --> P6[P6 Verification and alerts]
+    P2 --> P7[P7 Live sources]
+    P6 --> P7
+    P7 --> P8[P8 Hardening and delivery]
+    ML[Model track: datasets, training] --> P5
+    ML --> P2
+```
+
+Redaction (Phase 2) must exist before any specialist detector, verification crop, or live frame is possible. That order is deliberate.
+
+## 4. Risks that drive the order
+
+| Risk | Why it shapes the plan |
 | --- | --- |
-| Repository setup: `backend/`, `frontend/`, `docker-compose.yml`, `.env.example` | License already MIT. |
-| Kiro: spec (`.kiro/specs/mmss/`), steering files, first hooks | Steering summarizes PRD, ARCHITECTURE, SAFETY_AND_PRIVACY, DATA_CONTRACTS. |
-| **Spike A: detection speed** | Run RF-DETR Nano and Small on CPU on a 1080p clip inside Docker on the demo laptop. Measure frames per second at inference widths 640 and 960. Decide default model, `INFERENCE_MAX_WIDTH`, and `DEFAULT_SAMPLING_FPS`. Confirm the checkpoint license. |
-| **Spike B: tracking** | ByteTrack (`trackers`) on Spike A detections. Check ID stability on a walk-through clip. |
-| **Spike C: LLM** | Call the chosen OpenAI-compatible model with a JSON schema. Confirm structured output support, latency, and cost. |
-| Pydantic contracts for Session, Video, Zone, Run, Event | From [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md). |
-| FastAPI app, Postgres, Alembic, session CRUD | |
-| Next.js shell with navigation and dark theme | |
-| Record first demo footage | Needed by Phase 2. |
+| Weapon, fire, smoke, hazard, and plate models do not exist as permissive off-the-shelf weights | Start the model track early. Gate on measured metrics. Keep scripted fallbacks for the demo. |
+| CPU cost of several detectors plus redaction | Benchmark in Phase 2 before adding adapters. Use schedules and person-gated crops. |
+| Live adds secrets, reconnects, retention, and an access gate | Do it last, test with the simulator first. |
+| False weapon alerts | Candidates only, human decision, fixed wording, no third-party actions. |
+| Scope creep | Phase gates and the cut list. |
 
-**Milestone:** `docker compose up` starts all services. A user can create and list sessions. Spike results are written into [TECH_STACK.md](../technical/TECH_STACK.md) and NFR-1 is confirmed or adjusted.
+## 5. Cut list
 
-## Phase 2: Video processing (Nov 12 to Nov 17)
+Cut in this order if behind:
 
-| Work | Notes |
-| --- | --- |
-| Upload with validation, metadata probe, video streaming with Range | |
-| Job table and worker with `analyze_run` | Heartbeat and crash sweep included from the start. |
-| Sampler, frame store, detector, tracker, detections persistence | |
-| Zone geometry and zone state machine, with property tests P-1 to P-4 | |
-| Event emitter and `/events?after_sequence=` | |
-| Workspace: player, overlay canvas, preset zone, progress, live event list | Zone editor can follow in Phase 4 if needed; the preset is the fallback. |
+1. Phase 9 (stretch).
+2. Real-camera live demo (keep the simulator-based live demo).
+3. Webhook.
+4. Hazard host association (keep labels only).
+5. Hazard labels and plates model (use the plate fallback; label as unavailable).
+6. Event Timeline page across sessions, Settings page.
+7. Markdown download.
+8. Vision-language verification (keep the second-opinion detector).
+9. Zone editor (presets only).
+10. Weapon classes (keep fire and smoke and animals).
+11. Text LLM narratives (templates only).
 
-**Milestone:** upload the demo clip, run analysis, and see boxes, track IDs, and zone events in the UI.
+Never cut: upload, redaction, person detection and tracking, events, incident creation, agent findings, evidence frames, report, human review, deletion, the "Review recommended" wording rules, the rule that nothing acts on third parties.
 
-## Phase 3: Event intelligence (Nov 18 to Nov 23)
+## 6. Delivery checklist (Phase 8)
 
-| Work | Notes |
-| --- | --- |
-| Incident rules, dedup, closure, `investigate_incident` jobs | |
-| Orchestrator with step failure rules | |
-| Vision, Behavior, Risk, Investigator deterministic cores and templates | Complete workflow works with the LLM off first. |
-| LLM client, StubClient, grounding validator, prompts | Property tests P-10 and P-11. |
-| Evidence frame annotation and report builder | |
-| Incident list in the workspace; basic incident detail page | |
-
-**Milestone:** the demo clip produces a complete incident with findings, priority, evidence, and report, both with the LLM on and off. Scripted scenarios S-1 to S-8 pass.
-
-## Phase 4: Product experience (Nov 24 to Nov 29)
-
-| Work | Notes |
-| --- | --- |
-| Zone editor on paused frame | |
-| Incident Center with filters | |
-| Investigation view with provenance labels, evidence viewer, review controls | |
-| Overview dashboard, Event Timeline page, Settings page | |
-| Run selector and re-run flow | Needed for the threshold variation in the demo. |
-| Markdown report download (Should) | |
-| Error states, empty states, loading states | |
-| Real-video scenario tests | |
-
-**Milestone:** the full demo walkthrough in [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) works without workarounds.
-
-**Stretch work** (only after this milestone): multiple zones, vehicle or animal classes, run comparison, more presets.
-
-## Phase 5: Finalization (Nov 30 to Dec 4)
-
-| Work | Notes |
-| --- | --- |
-| Bug fixing only; feature freeze on Nov 30 | |
-| Demo reliability checklist | [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) section 5. |
-| README: setup, testing, data storage and deletion, limitations, model and video licenses | |
-| Verify the repository is public, the MIT license is visible, and `.kiro/` is committed | |
-| Kiro write-up: which specs, steering files, and hooks were used, with examples | Only features actually used. |
-| Record and upload the 3-minute demo video | Aim to finish by Dec 2. |
-| Submit on Devpost | Aim for Dec 3. Do not wait for Dec 4. |
-
-**Milestone:** submission complete before 2026-12-04, 2:00 PM PT.
-
-## Cut list (if behind schedule)
-
-Cut in this order, from the bottom of the value list up:
-
-1. Event Timeline page across sessions (the workspace timeline remains).
-2. Settings page.
-3. Markdown download.
-4. Zone editor (use presets only).
-5. LLM narratives (templates only; the architecture still shows where the LLM fits).
-
-Never cut: upload, detection, tracking, events, incident creation, agent findings, evidence frames, report, human review, deletion.
+- [ ] Feature freeze Nov 30.
+- [ ] Demo reliability checklist ([DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) section 5 and 6.4).
+- [ ] README: setup, testing, data storage and deletion, limitations, model and video licenses, measured metrics.
+- [ ] Repository public, MIT (or AGPL-3.0 if OD-1 option B), license visible, `.kiro/` committed.
+- [ ] Kiro write-up: specs, steering, hooks, and skills actually used, with examples.
+- [ ] Record and upload the 3-minute demo by Dec 2.
+- [ ] Submit on Devpost on Dec 3.

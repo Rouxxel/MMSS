@@ -3,284 +3,270 @@
 | Field | Value |
 | --- | --- |
 | Owner | Partner (frontend) |
-| Document version | 0.1 |
+| Document version | 0.2 |
 | Last updated | 2026-11-07 |
-| Kiro spec | `.kiro/specs/mmss-frontend/` |
+| Kiro spec | `.kiro/specs/mmss-frontend/` (phase-level tasks) |
 | Partner plan | [IMPLEMENTATION_PLAN_BACKEND.md](IMPLEMENTATION_PLAN_BACKEND.md) |
-| Related | [PRD.md](../product/PRD.md), [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10, [API.md](../technical/API.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md) |
+| Related | [ROADMAP.md](../product/ROADMAP.md), [PRD.md](../product/PRD.md), [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 11, [API.md](../technical/API.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [DETECTION_PIPELINE.md](../technical/DETECTION_PIPELINE.md), [LIVE_SOURCES.md](../technical/LIVE_SOURCES.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md) |
 
-This plan covers everything under `frontend/`, all frontend bugs and additions, the root README, the Kiro write-up, and the demo video.
+This plan covers everything under `frontend/`, all frontend bugs and additions, the root README, the Kiro write-up, the demo video, and (if accepted) the model track.
 
----
+## How to use this checklist
 
-## 1. Ownership map
+- Every subtask has a box. Change `[ ]` to `[x]` in the same commit as the work.
+- A phase is done only when all its boxes are ticked and its demo works. Then tick the phase box in the progress table and in `.kiro/specs/mmss-frontend/tasks.md`.
+- Subtask IDs are `F<phase>.<n>`. Use them in commit messages: `F2.6: zone editor keyboard support`.
+- Read the listed skill before starting a subtask group. Skills are in `.kiro/skills/`.
+- Build against mocks first. Switch each screen to the real API when the backend subtask in the dependency table lands.
+
+## Progress
+
+| Phase | Name | Dates | Done |
+| --- | --- | --- | --- |
+| 0 | Scaffold and Kiro setup | Nov 7 to 9 | [ ] |
+| 1 | API layer, mocks, sessions | Nov 10 to 13 | [ ] |
+| 2 | Workspace: upload, player, zones, run controls | Nov 12 to 16 | [ ] |
+| 3 | Events and detection overlay | Nov 15 to 20 | [ ] |
+| 4 | Incidents, investigation, review | Nov 19 to 23 | [ ] |
+| 5 | Candidate classes UI | Nov 24 to 28 | [ ] |
+| 6 | Verification and alerts UI | Nov 26 to 30 | [ ] |
+| 7 | Live view, sources, login | Nov 28 to Dec 1 | [ ] |
+| 8 | Polish, end-to-end, delivery | Nov 30 to Dec 2 | [ ] |
+| 9 | Stretch (only if ahead) | n/a | [ ] |
+
+Gates: **G1** Nov 23 core demo runs 10 times in a row. **G2** Nov 29 go/no-go per specialist class and for live. **G3** Nov 30 feature freeze.
+
+## Ownership map
 
 Both people push directly to `main`. File ownership replaces pull-request review. Never edit a file you do not own; ask the owner.
 
 | Path | Owner | The other person |
 | --- | --- | --- |
-| `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend | Never edits |
-| `.kiro/specs/mmss-frontend/`, `.kiro/hooks/frontend-checks.json` | Frontend | |
-| `.kiro/skills/` frontend skills: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing` | Frontend | |
-| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend | Sends notes |
+| `frontend/**` (including `Dockerfile`, `.gitignore`, `.dockerignore`) | Frontend | Never edits |
+| `.kiro/specs/mmss-frontend/`, frontend hooks, frontend skills | Frontend | |
+| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/*` | Frontend | Sends notes |
 | Demo video and Devpost write-up | Frontend | Reviews |
-| `backend/**` | Backend | Never edits |
-| `contracts/openapi.json` (generated) | Backend | Reads only |
+| `ml/**` (model track) | Suggested: Frontend, to be confirmed (PRD OQ-7) | |
+| `backend/**`, `config/detector_bank.json`, `contracts/openapi.json` | Backend | Reads only |
 | Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Ask for changes |
-| `.kiro/steering/*` | Backend | Propose edits in chat |
-| `.kiro/skills/` backend skills (`mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`) | Backend | Propose edits in chat |
-| `scenarios/*.json`, `sample-videos/README.md` | Backend | Reads only |
-| `.kiro/hooks/safety-language-check.json` | Shared | Tell the other person before editing |
-| `.kiro/skills/mmss-safety-review`, `.kiro/skills/mmss-team-workflow` | Shared | Tell the other person before editing |
+| `.kiro/steering/*`, backend specs, hooks, and skills | Backend | Propose edits in chat |
+| `documentation/technical/*`, `documentation/quality/*`, root `AGENTS.md` | Backend | Send notes |
+| `.kiro/hooks/safety-language-check.json`, `.kiro/hooks/redaction-guard.json`, `mmss-safety-review`, `mmss-team-workflow` | Shared | Tell the other person before editing |
 | Demo footage | Both | Recorded together |
 
-If the frontend needs a Compose change (for example an environment variable for `web`), ask the backend owner to add it.
+If the frontend needs a Compose change (for example an environment variable for `web`), ask the backend owner.
 
-## 2. Push rules
+## Push rules
 
 1. Run `git pull --rebase` before every push.
-2. Keep commits small: one task step each.
+2. Keep commits small: one subtask each.
 3. Never commit `.env` or secrets.
-4. After pulling a change to `contracts/openapi.json`, run `npm run gen:api` and fix any type errors before pushing.
+4. After pulling a change to `contracts/openapi.json`, run `npm run gen:api`, fix type errors, and commit the regenerated `lib/api/schema.ts`.
 5. Never hand-edit generated API types.
 
-## 3. Shared milestones
+## Dependencies on the backend plan
 
-| Milestone | Date | Backend delivers | Frontend delivers |
-| --- | --- | --- | --- |
-| M0 Contract | Nov 9 | B1 to B3: `contracts/openapi.json`, stub endpoints, steering | F1: shell running in Compose |
-| M1 Foundation | Nov 11 | B4, B8 spike results | F2, F3 on the real sessions API |
-| M2 Video | Nov 17 | B5 to B10 | F4 to F7 |
-| M3 Incidents | Nov 23 | B11 to B13 | F8 to F10 |
-| M4 Product | Nov 29 | B14, B15 | F11, F12 (except recording) |
-| Freeze | Nov 30 | Bug fixes only | Bug fixes, record video Dec 2, submit Dec 3 |
-
-The dependency diagram for both plans is in [IMPLEMENTATION_PLAN_BACKEND.md](IMPLEMENTATION_PLAN_BACKEND.md) section 4. The short version:
-
-| Frontend task | Works on mocks from | Switches to the real API after |
+| Frontend subtask | Works on mocks from | Switch to the real API after |
 | --- | --- | --- |
-| F1 | n/a (no API needed) | n/a |
-| F2 | B3 (`contracts/openapi.json`) | B3 |
-| F3 | F2 mocks | B4 |
-| F4 | F2 mocks | B5 |
-| F5 | F2 mocks | B6 |
-| F6 | F2 mocks | B10 (progress after B7) |
-| F7 | F2 mocks | B9 |
-| F8 | F2 mocks | B11 |
-| F9 | F2 mocks | B12 |
-| F10 | F2 mocks | B13 |
-| F11 | F2 mocks | B12, B13 |
-| F12 | Real API | B15 |
+| F1.1 generated types | B0.19 | B0.19 |
+| F1.7 sessions, Overview | F1.5 mocks | B1.1, B1.2 |
+| F2.2 upload, F2.4 player | F1.5 mocks | B1.4, B1.5 |
+| F2.6 zone editor | F1.5 mocks | B1.6, B1.8 |
+| F2.7 run controls | F1.5 mocks | B2.5 |
+| F3.1 status and events | F1.5 mocks | B2.5, B3.9 |
+| F3.3 and F3.4 overlay | F1.5 mocks | B3.7 |
+| F3.5 incident strip, F4.1 Incident Center | F1.5 mocks | B3.10 |
+| F4.2 investigation | F1.5 mocks | B4.6 |
+| F4.5 review | F1.5 mocks | B4.7 |
+| F5.x candidate classes | F1.5 mocks | B3.3, B5.8 |
+| F6.x verification and alerts | F1.5 mocks | B6.7, B6.9 |
+| F7.x sources, live, login | F1.5 mocks | B7.3, B7.7, B7.10 |
+| F8.x end-to-end | Real API | B8.3 |
 
-Before B3 lands (about Nov 9), work on F1 only.
+Before B0.20 lands (about Nov 9), work on Phase 0 only.
 
-## 4. Target layout
-
-```text
-frontend/
-  app/                       routes from ARCHITECTURE 10.1
-  components/ui/             shadcn components
-  components/                ProvenanceBadge, PriorityBadge, StatusBadge, TimeDisplay
-  features/
-    overview/ sessions/ workspace/ incidents/ investigation/ timeline/ settings/
-  lib/api/                   generated types, client, Zod schemas, query hooks
-  lib/geometry.ts            coordinate transforms
-  mocks/                     MSW handlers and fixtures
-  e2e/                       Playwright
-  Dockerfile  .gitignore  package.json  package-lock.json
-```
-
-## 5. Resources to provide
+## Resources to provide
 
 | Resource | Needed by | Notes |
 | --- | --- | --- |
-| Design references (dashboards you like, color palette, logo) | F1 | Optional. Without them, follow blueprint section 9.5. |
-| Demo footage | F4, F7, F12 | Recorded together with the backend owner. |
-| Screen recording tool and settings | F12 | For the 3-minute video. |
-| Devpost account and project page | F12 | Submit by Dec 3. |
+| Design references (dashboards you like, palette, logo) | F0.3 | Optional. Without them, follow blueprint section 9.5. |
+| Demo footage and inert props | F2.2, F3.4, F8.9 | Recorded together |
+| A local font file (or use system fonts) | F0.3 | No remote fonts |
+| Screen recording tool | F8.9 | For the 3-minute video |
+| Devpost account and project page | F8.9 | Submit by Dec 3 |
+| Decision on who owns the model track | M.1 | PRD OQ-7 |
 
-## 6. Kiro setup notes
+## Skills by phase
 
-- Read `.kiro/steering/` before starting. The backend owner maintains it; propose changes in chat.
-- Hooks are in `.kiro/hooks/`. Open Kiro's **Agent Hooks** panel once after pulling to confirm each hook loads. If one does not load or the format differs in your Kiro version, recreate it in that panel with the same trigger and prompt.
-- Check off tasks in `.kiro/specs/mmss-frontend/tasks.md` as you finish them.
-
-- Skills live in `.kiro/skills/<name>/SKILL.md`. Kiro loads a skill when your request matches its description, or you can name it in chat. Read the matching skill before you start a task.
-
-### Skills by task
-
-| Task | Skills |
+| Phase | Skills |
 | --- | --- |
-| F1 | `mmss-nextjs-app`, `mmss-ui-design`, `mmss-frontend-testing` |
-| F2 | `mmss-api-client`, `mmss-ui-design` |
-| F3 | `mmss-api-client`, `mmss-ui-design` |
-| F4 | `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay` |
-| F5 | `mmss-video-overlay`, `mmss-frontend-testing` |
-| F6 | `mmss-api-client`, `mmss-frontend-testing` |
-| F7 | `mmss-video-overlay` |
-| F8 | `mmss-api-client`, `mmss-ui-design` |
-| F9 | `mmss-ui-design`, `mmss-safety-review` |
-| F10 | `mmss-ui-design`, `mmss-api-client` |
-| F11 | `mmss-api-client`, `mmss-ui-design` |
-| F12 | `mmss-frontend-testing`, `mmss-safety-review`, `mmss-team-workflow` |
-- Keep notes of how you used specs, steering, and hooks. They feed `documentation/KIRO_WRITEUP.md` in F12.
+| 0 | `mmss-nextjs-app`, `mmss-ui-design`, `mmss-frontend-testing`, `mmss-team-workflow` |
+| 1 | `mmss-api-client`, `mmss-ui-design` |
+| 2 | `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-frontend-testing` |
+| 3 | `mmss-api-client`, `mmss-video-overlay`, `mmss-frontend-testing` |
+| 4 | `mmss-ui-design`, `mmss-api-client`, `mmss-safety-review` |
+| 5 | `mmss-ui-design`, `mmss-video-overlay`, `mmss-safety-review` |
+| 6 | `mmss-live-alerts-ui`, `mmss-ui-design`, `mmss-api-client` |
+| 7 | `mmss-live-alerts-ui`, `mmss-api-client`, `mmss-nextjs-app` |
+| 8 | `mmss-frontend-testing`, `mmss-safety-review`, `mmss-team-workflow` |
 
 ---
 
-## 7. Tasks
+## Phase 0: Scaffold and Kiro setup (Nov 7 to 9)
 
-### Task F1: Scaffold, theme, shell, and `.kiro` frontend setup
+Goal: a dark Next.js shell runs in Compose. This phase needs nothing from the backend.
 
-- **Objective:** a running Next.js shell inside Compose.
-- **Guidance:**
-  - Next.js App Router, TypeScript `strict`, Tailwind, shadcn/ui, lucide-react. Node.js 24 LTS, npm with a committed lockfile.
-  - Dark theme tokens following blueprint section 9.5. Status and priority colors always paired with a text label (NFR-11).
-  - Navigation: Overview, Simulations, Incident Center, Event Timeline, Settings, each with an empty page.
-  - `next.config` rewrites `/api/*` to `http://api:8000` in Compose and `http://localhost:8000` in local dev (use an environment variable such as `API_ORIGIN`).
-  - `frontend/.gitignore` (`node_modules`, `.next`, coverage) and `frontend/Dockerfile` (node:24-slim, production build, port 3000).
-  - Scripts: `dev`, `build`, `start`, `lint`, `typecheck` (`tsc --noEmit`), `test` (`vitest --run`).
-  - Ask the backend owner to uncomment the `web` service in the root Compose file.
-  - Disable Next.js telemetry (`NEXT_TELEMETRY_DISABLED=1`) and use local fonts or system fonts so the build works offline (see `mmss-nextjs-app`).
-- **Tests:** Vitest setup; a render test for the navigation.
-- **Demo:** `docker compose up` shows the dark shell at `localhost:3000`.
-- **Needs from backend:** nothing.
+- [ ] F0.1 Pull `main`. Read `.kiro/steering/`, your spec, and the skills. Open the Agent Hooks panel and confirm `frontend-checks` and `safety-language-check` load.
+- [ ] F0.2 `create-next-app` (App Router, TypeScript strict, Tailwind, ESLint, no `src/`). Add shadcn/ui and lucide-react. Pin exact versions. Commit `package-lock.json`.
+- [ ] F0.3 Dark theme tokens and local or system fonts. Status and priority colors always paired with text. Disable Next.js telemetry (`NEXT_TELEMETRY_DISABLED=1`).
+- [ ] F0.4 `AppNav` and empty pages: Overview, Simulations, Incident Center, Alerts, Event Timeline, Sources, Settings. Add `loading.tsx` and `error.tsx` templates.
+- [ ] F0.5 `next.config.ts` rewrite of `/api/:path*` to `API_ORIGIN`. `.env.local.example`.
+- [ ] F0.6 `frontend/.gitignore`, `frontend/.dockerignore`, `frontend/Dockerfile` (standalone output, `node:24-slim`, port 3000).
+- [ ] F0.7 Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `gen:api`, `e2e`. Vitest setup with a navigation render test.
+- [ ] F0.8 Ask the backend owner to enable the `web` service in Compose. Confirm `docker compose up` shows the shell at `localhost:3000`.
 
-### Task F2: API layer, mocks, shared display components
+**Phase 0 demo:** the shell opens in Compose with the seven nav items.
 
-- **Objective:** typed, validated data access that works with mocks or the real API.
-- **Guidance:**
-  - `npm run gen:api` runs openapi-typescript on `../contracts/openapi.json` and writes `lib/api/schema.ts`.
-  - Commit the generated `lib/api/schema.ts`. The Docker build context is `frontend/` only and cannot see `../contracts`.
-  - Typed fetch client that parses `application/problem+json` into an `ApiError` with `type`, `status`, `detail`.
-  - Zod schemas for every response the UI uses.
-  - TanStack Query provider and query hooks per resource.
-  - MSW handlers that simulate a run: progress advances, events arrive in batches, the incident moves `open` to `pending_analysis` to `analyzing` to `awaiting_human_review`. Enabled with `NEXT_PUBLIC_API_MOCKS=true`. Base fixtures on the warehouse demo.
-  - Components: `ProvenanceBadge` (Observed, AI interpretation, AI interpretation (template), Human decision), `PriorityBadge` (with the disclaimer "Priority reflects configured site rules. It does not indicate intent."), `StatusBadge`, `TimeDisplay` (`mm:ss.s`, `h:mm:ss.s` for long videos).
-- **Tests:** Zod rejects malformed data; `ApiError` mapping; badge rendering; time formatting.
-- **Demo:** the Overview page shows mocked stats through the full data path.
-- **Needs from backend:** B3 (stub; contract only).
+---
 
-### Task F3: Sessions list, create, delete, Overview
+## Phase 1: API layer, mocks, sessions (Nov 10 to 13)
 
-- **Objective:** the first real screens.
-- **Guidance:**
-  - `/simulations`: table with name, camera, status, created time, incident counts. Delete with a confirmation dialog.
-  - `/simulations/new`: form validated with Zod using the contract rules (name 1 to 120, camera ID pattern, location up to 200).
-  - `/` Overview: totals, recent activity, active runs from `/api/stats`.
-- **Tests:** form validation; delete confirmation flow.
-- **Demo:** create, list, and delete sessions against the real backend.
-- **Needs from backend:** B4 (real).
+Goal: typed, validated data access that works with mocks or the real API, and the first real screens.
 
-### Task F4: Workspace, upload, and video player
+- [ ] F1.1 `npm run gen:api` from `../contracts/openapi.json`. Commit `lib/api/schema.ts`.
+- [ ] F1.2 `client.ts` with `ApiError` from `problem+json`. Error message table for every `type` in API.md section 3 (including the v0.2 types). 401 handling hook.
+- [ ] F1.3 Zod schemas for Session, Video, Zone, Run, Detection (with `object_group`, `class_name`, `attached_to`), Event, Incident, Finding, Report, Review. Typed against the generated types.
+- [ ] F1.4 TanStack Query provider, query key factory, hooks for sessions, runs, status, events, detections, incidents.
+- [ ] F1.5 MSW (browser and node) with typed fixtures from the warehouse demo and a simulated run driven by elapsed time. `NEXT_PUBLIC_API_MOCKS=true` turns it on.
+- [ ] F1.6 Shared components: `ProvenanceBadge` (Observed, AI interpretation, AI interpretation (template), Human decision), `PriorityBadge` (with the disclaimer), `StatusBadge`, `TimeDisplay`, `PrivacyBadge` ("Privacy filter on"), `ClassBadge`.
+- [ ] F1.7 Simulations list, create form (Zod rules from the contract), delete with confirmation. Overview from `/api/stats`.
+- [ ] F1.8 Tests: Zod rejects bad data, `ApiError` mapping, badges render labels, time formatting, form validation, delete confirmation.
 
-- **Objective:** the workspace layout with upload and playback.
-- **Guidance:**
-  - `/simulations/[sessionId]` with the layout in [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10.2.
-  - Upload with a progress bar and a clear message for each problem type (`video-too-large`, `video-unsupported-type`, `video-invalid`, `video-too-long`, `video-already-uploaded`).
-  - Show "Videos are stored locally on this machine in the MMSS data volume and are never uploaded elsewhere." Also show the LLM-sharing note from [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 5.4.
-  - Metadata panel. `VideoPlayer` uses `/api/sessions/{id}/video` with play, pause, and seek.
-  - Test the proxy early: upload a file of at least 100 MB through `localhost:3000` and compare sizes, and confirm seeking sends `Range` requests that get `206`. Next.js documents a 10 MB default for buffered proxy bodies, and I could not confirm it applies to plain rewrites. If uploads are cut off, raise `experimental.proxyClientMaxBodySize`, or upload directly to the API origin and ask the backend owner to enable CORS for `http://localhost:3000` (see `mmss-nextjs-app`).
-- **Tests:** upload error states; metadata rendering.
-- **Demo:** upload the demo clip and seek through it.
-- **Needs from backend:** B5 (real).
+**Phase 1 demo:** the Overview page shows mocked stats through the full data path. After B1.1 and B1.2, create and delete sessions on the real API.
 
-### Task F5: Zone editor and presets
+---
 
-- **Objective:** draw or load the restricted zone.
-- **Guidance:**
-  - `ZoneEditor` on a paused frame or `preview-frame`: click to add points, drag to move, remove a point, close the polygon, 3 to 32 points.
-  - `lib/geometry.ts`: letterbox-aware conversion between video pixels, display pixels, and normalized coordinates.
-  - `ZoneRulesPanel`: alert on entry, dwell threshold (1 to 3600 s, or off).
-  - Preset picker from `/api/scenarios`.
-  - Save with `PUT /zones`; show `zone-invalid` errors inline.
-- **Tests:** fast-check P-9 round-trip; unit tests for adding, moving, and removing points.
-- **Demo:** draw a zone on the demo frame, save, reload, and the zone is still there.
-- **Needs from backend:** B6 (real).
+## Phase 2: Workspace: upload, player, zones, run controls (Nov 12 to 16)
 
-### Task F6: Analysis controls, progress, live event timeline
+Goal: upload a video, play it, draw a zone, and start a run.
 
-- **Objective:** start or cancel a run and watch events arrive.
-- **Guidance:**
-  - `AnalysisControls`: sampling fps (0.5 to source fps) and confidence threshold (0.05 to 0.95), start, cancel, progress bar. Show `run-active` and `session-not-ready` errors.
-  - Poll `/status` every second while the run is `queued`, `processing`, or `investigating`. Stop otherwise.
-  - `EventTimeline` polls `/events?after_sequence=` and merges by `sequence` without duplicates.
-  - Click an event to seek the video. Filters by type, track, and zone.
-- **Tests:** merge never duplicates and keeps order; polling stops when the run finishes.
-- **Demo:** events appear live during a run.
-- **Needs from backend:** B7 for progress, B10 for events (real).
+- [ ] F2.1 Workspace layout and `SessionHeader` (name, camera, location, run selector placeholder, status, privacy badge).
+- [ ] F2.2 Upload with XHR progress and a message for each problem type. Show the local-storage note and the LLM and vision-model sharing note. Metadata panel.
+- [ ] F2.3 **Proxy test.** Upload a file of at least 100 MB through `localhost:3000` and compare sizes. Confirm Range seeking returns `206`. If it fails, try `proxyClientMaxBodySize`, then direct upload with CORS (ask the backend owner). Write the result here.
+- [ ] F2.4 `VideoPlayer` with play, pause, seek, and a `seekTo` helper.
+- [ ] F2.5 `lib/geometry.ts` (fit, transforms). fast-check P-9. Tests for wide and tall videos and clicks in the black bars.
+- [ ] F2.6 `ZoneEditor` (add, drag, remove, minimum 3 and maximum 32 points, keyboard and numeric fallback). `ZoneRulesPanel` (alert on entry, dwell threshold, zone groups). Preset picker. `PUT /zones`. Inline `zone-invalid`.
+- [ ] F2.7 `AnalysisControls`: sampling fps and thresholds (clamped), detector toggles from `/api/detectors` (with an "unavailable" state), start, cancel, progress bar with `role="progressbar"`.
+- [ ] F2.8 Tests: upload errors, editor point operations, clamping, progress semantics.
 
-### Task F7: Detection overlay
+**Phase 2 demo:** upload the demo clip, seek, draw a zone (or apply the preset), save, reload, start a run, watch progress.
 
-- **Objective:** boxes and track IDs synchronized with playback.
-- **Guidance:**
-  - `DetectionOverlay` canvas over the player. Load detection windows (60 s or less) around the playhead and prefetch the next one.
-  - Binary-search frame lookup with the stale cutoff of `1.5 / sampling_fps` ([ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10.3).
-  - `requestVideoFrameCallback` with a `requestAnimationFrame` fallback.
-  - Draw the zone polygon. Overlay can be toggled.
-  - Labels say "#17", never words such as "suspect".
-- **Tests:** frame lookup and the stale cutoff; scaling with letterboxing.
-- **Demo:** boxes follow both people in the demo clip.
-- **Needs from backend:** B9 (real).
+---
 
-### Task F8: Incident strip and Incident Center
+## Phase 3: Events and detection overlay (Nov 15 to 20)
 
-- **Objective:** incidents are visible and easy to sort.
-- **Guidance:**
-  - `IncidentStrip` in the workspace: status, priority, agent progress while analyzing.
-  - `/incidents`: filters for status, priority, and session. Keep the server's ordering. Show title, review priority, video time, camera, status, and the short explanation.
-  - Use the label "Review priority", never "risk", "threat", or "severity".
-- **Tests:** filters map to the right query parameters; badges render.
-- **Demo:** the demo incident appears and its status changes.
-- **Needs from backend:** B11 (real).
+Goal: live event list and boxes synchronized with playback.
 
-### Task F9: Investigation view and report
+- [ ] F3.1 `useRunStatus` (polls while active) and `useEvents` (cursor merge) hooks. Pure `mergeEvents` with tests and a fast-check property (no duplicates, sorted).
+- [ ] F3.2 `EventTimeline`: live list, click to seek, filters by type, track, zone, and object group.
+- [ ] F3.3 Detection window loader with prefetch. `latestFrameAtOrBefore` and the stale cutoff. fast-check against a linear scan.
+- [ ] F3.4 `DetectionOverlay` canvas with `requestVideoFrameCallback` and a fallback. Box label shows class text and `#id`. Zone polygon. Toggle.
+- [ ] F3.5 `IncidentStrip` (status, priority, agent progress).
+- [ ] F3.6 Run selector with the config snapshot. "Re-run with current settings".
+- [ ] F3.7 Tests: polling stops when the run ends, letterbox scaling, stale cutoff.
 
-- **Objective:** the main screen for explaining an incident.
-- **Guidance:** `/incidents/[incidentId]` shows:
-  - Summary with its provenance label.
-  - Timeline; clicking an entry seeks a mini player (or links to the workspace at that time).
-  - Annotated evidence frame gallery (`/frames/{n}?annotated=true&track_id=`).
-  - Event records, and rules triggered with threshold and measured values.
-  - One card per agent: observations labeled Observed, interpretations labeled AI interpretation, and the `generation.method` shown.
-  - Uncertainties, the limitations text, and the priority disclaimer.
-  - Markdown download (`/report?format=markdown`).
-  - `analysis_incomplete` shows partial findings and the error.
-- **Tests:** provenance rendering for each generation method; the incomplete state.
-- **Demo:** the full demo incident explained on one screen.
-- **Needs from backend:** B12 (real).
+**Phase 3 demo:** events appear live during a run, boxes follow people in the demo clip, an incident appears in the strip.
 
-### Task F10: Review controls
+---
 
-- **Objective:** record human decisions.
-- **Guidance:**
-  - Acknowledge, Dismiss (reason required), Annotate (note required, up to 2000 characters).
-  - Reviewer name stored in `localStorage`.
-  - Buttons disabled for `open`, `pending_analysis`, and `analyzing`.
-  - History shown with the Human decision label.
-- **Tests:** validation rules; disabled states; history order.
-- **Demo:** acknowledge the demo incident with a note.
-- **Needs from backend:** B13 (real).
+## Phase 4: Incidents, investigation, review (Nov 19 to 23)
 
-### Task F11: Run selector, Event Timeline page, Settings
+Goal: gate G1. The whole zone demo works in the browser.
 
-- **Objective:** re-runs and the remaining pages.
-- **Guidance:**
-  - Run selector in `SessionHeader`. A "Re-run with current settings" button. Each run shows its config snapshot.
-  - `/timeline`: events across sessions. Cut this first if behind schedule.
-  - `/settings`: read-only view of `/api/system`.
-- **Tests:** switching runs reloads detections, events, and incidents.
-- **Demo:** re-run with a 60 s threshold shows no incident; switching back shows the earlier incident.
-- **Needs from backend:** B12, B13 (real).
+- [ ] F4.1 Incident Center with filters (status, priority, session) and the server's ordering. Short explanation, camera, video time.
+- [ ] F4.2 Investigation view: summary, timeline, annotated evidence gallery, event records, rules triggered, agent cards, uncertainties, limitations, priority disclaimer.
+- [ ] F4.3 Provenance labels derived from data (`generation.method`, source type), not from the component.
+- [ ] F4.4 Markdown download. `analysis_incomplete` state shows partial findings and the error.
+- [ ] F4.5 Review controls: acknowledge, dismiss with reason, annotate with note. Reviewer name in `localStorage`. Disabled for non-reviewable statuses. History labeled Human decision.
+- [ ] F4.6 Event Timeline page (cross-session) and Settings page (read-only). Cut the Timeline page first if behind.
+- [ ] F4.7 Loading, empty, and error states on every screen.
+- [ ] F4.8 Tests: provenance per method, incomplete state, review validation, disabled states.
+- [ ] F4.9 **G1:** walk the whole zone demo together with the backend owner. Run the Playwright draft once.
 
-### Task F12: Polish, end-to-end test, docs, demo
+**Phase 4 demo:** upload, zone, run, incident, investigation, acknowledge with a note.
 
-- **Objective:** ready to submit.
-- **Guidance:**
-  - Empty, loading, and error states on every screen. Keyboard focus. Check WCAG AA text contrast.
-  - Playwright end-to-end test of the [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md) walkthrough with `LLM_ENABLED=false`.
-  - Root `README.md`: overview, setup, testing, data storage and deletion, limitations ([SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 8), model and video licenses.
-  - `documentation/KIRO_WRITEUP.md`: specs, steering, and hooks actually used, with examples from both people.
-  - Update the walkthrough in DEMO_SCENARIOS. Record the 3-minute video by Dec 2. Submit on Devpost by Dec 3.
-- **Tests:** the Playwright test passes 10 times in a row.
-- **Demo:** the full walkthrough, recorded.
-- **Needs from backend:** B15 (real).
+---
+
+## Phase 5: Candidate classes UI (Nov 24 to 28)
+
+Goal: show animals, weapon-like candidates, fire, smoke, and hazard labels clearly and honestly.
+
+- [ ] F5.1 `ClassLegend` with toggles per group. Each entry has a text label and a color. Remember toggles in component state.
+- [ ] F5.2 Label table: "Possible firearm-like object", "Possible bladed object", "Possible blunt object", "Smoke-like region", "Flame-like region", "Hazard label: radioactive", and so on. Keep it in one file. Copy lint test covers it.
+- [ ] F5.3 Candidate details in events and incidents: detector, class, confidence, confirming frames, "attached to: drum", "overlaps the box of track #17".
+- [ ] F5.4 Unavailable detector state in `AnalysisControls` and the legend ("No weights installed").
+- [ ] F5.5 Redaction statistics on the run panel. Note on evidence frames: "Faces and plates are blurred."
+- [ ] F5.6 Overlay colors never carry meaning alone. Labels always shown.
+- [ ] F5.7 Tests: legend toggles, label table, candidate details render, copy lint (no prohibited words).
+
+**Phase 5 demo:** a scripted clip shows each group with label, confidence, and host object. Toggle groups on and off.
+
+---
+
+## Phase 6: Verification and alerts UI (Nov 26 to 30)
+
+Goal: the operator sees a verification and an alert and records a decision.
+
+- [ ] F6.1 `VerificationCard`: method, model, "Automated check: confirmed | not confirmed | inconclusive | unavailable", description, visible evidence, alternative explanations. Detector agreement is Observed; model text is AI interpretation.
+- [ ] F6.2 Alerts hooks (poll about every 2 s). `AlertBanner` mounted in the app layout, on every page, with level text. `aria-live` region. Sound toggle with an explicit "Enable sound" button (browsers block autoplay). Off by default or remembered.
+- [ ] F6.3 Alerts page: list, filters (status, level), acknowledge with reviewer name and optional note.
+- [ ] F6.4 `IncidentStrip` and the investigation view show the alert and verification state, and the text "Review recommended".
+- [ ] F6.5 Settings shows `vlm_enabled`, model name, and `webhook_configured` (flags only).
+- [ ] F6.6 Tests: banner persists across routes, acknowledgment records a Human decision and does not change the incident status, no color-only meaning, alert text equals the API message.
+
+**Phase 6 demo:** a scripted candidate raises an alert on any page. Open it, read the verification, acknowledge.
+
+---
+
+## Phase 7: Live view, sources, login (Nov 28 to Dec 1)
+
+Goal: add an authorized camera, test it, run it live, and watch blurred frames.
+
+- [ ] F7.1 Login page, `useAuth`, 401 redirect, logout. Hidden when no token is required.
+- [ ] F7.2 Sources page: list with health, create form with the required authorization checkbox and a password-style URL field, test connection with the redacted preview, delete with confirmation. Never show a full URL.
+- [ ] F7.3 Create a live session by selecting a source.
+- [ ] F7.4 `LiveImage`: poll `/live/frame` at the sampling rate, pause when the tab is hidden, handle `live-not-active`, show frame age.
+- [ ] F7.5 Live controls and status panel: start, stop, fps, dropped frames, health badge, redaction counts.
+- [ ] F7.6 Live events and alerts use the same hooks (cursor polling).
+- [ ] F7.7 Live notices: authorization reminder, redaction note, retention period, "Detections are candidates".
+- [ ] F7.8 MSW live mocks (frame, status, source health changes). Tests for the authorization checkbox, masked URLs, hidden-tab pause, 401 handling.
+
+**Phase 7 demo:** add the simulator source, test it, start a live run, see blurred annotated frames and an alert, stop.
+
+---
+
+## Phase 8: Polish, end-to-end, delivery (Nov 30 to Dec 2)
+
+- [ ] F8.1 Empty, loading, and error audit across all screens.
+- [ ] F8.2 Accessibility pass: keyboard flow, focus rings, contrast, `aria-live` use, reduced motion.
+- [ ] F8.3 Playwright walkthrough of the core demo with `LLM_ENABLED=false`. `--repeat-each=10` all pass.
+- [ ] F8.4 Playwright expanded walkthrough on scripted detections (candidate, alert, acknowledge). Optional.
+- [ ] F8.5 Copy lint test against the shared prohibited-term list.
+- [ ] F8.6 Root `README.md`: overview, setup, testing, data storage and deletion, privacy and redaction, camera authorization, limitations, licenses, measured metrics.
+- [ ] F8.7 `documentation/KIRO_WRITEUP.md`: specs, steering, hooks, and skills actually used, with examples from both people.
+- [ ] F8.8 Update `documentation/product/DEMO_SCENARIOS.md` to match the real flow.
+- [ ] F8.9 Record the 3-minute video by Dec 2. Check every frame for unblurred faces and plates. Submit on Devpost by Dec 3.
+
+## Phase 9: Stretch (only after G1 and G2)
+
+- [ ] F9.1 Run comparison view.
+- [ ] F9.2 Multiple zones in the editor.
+
+---
+
+## Model track (`ml/`), if accepted
+
+Same checklist as `M.1` to `M.11` in the backend plan. If you take it:
+
+- [ ] M.0 Confirm ownership with the backend owner (PRD OQ-7) and update both plans.
+- [ ] M.1 to M.11: follow the backend plan, section "Model track". Read `mmss-specialist-detection` first.
