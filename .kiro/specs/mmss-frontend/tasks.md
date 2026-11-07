@@ -9,12 +9,14 @@ Tasks match F1 to F12 in `documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md`. 
   - `next.config` rewrite of `/api/*` to `API_ORIGIN` (`http://api:8000` in Compose, `http://localhost:8000` locally)
   - `frontend/.gitignore`, `frontend/Dockerfile` (node:24-slim, port 3000); scripts `lint`, `typecheck`, `test`
   - Ask the backend owner to enable the `web` service in Compose; open the Agent Hooks panel to confirm hooks load
+  - Set `NEXT_TELEMETRY_DISABLED=1`; use local or system fonts
   - Test: navigation render test
   - Needs from backend: nothing
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.5_
 
 - [ ] 2. API layer, mocks, shared display components (F2)
   - `npm run gen:api` from `../contracts/openapi.json`
+  - Commit the generated `lib/api/schema.ts` (Docker build cannot see `../contracts`)
   - `client.ts` with `ApiError` from `problem+json`; Zod schemas; TanStack Query provider and hooks
   - MSW handlers and `simulated-run.ts`, enabled with `NEXT_PUBLIC_API_MOCKS=true`
   - `ProvenanceBadge`, `PriorityBadge` (with disclaimer), `StatusBadge`, `TimeDisplay`
@@ -34,6 +36,7 @@ Tasks match F1 to F12 in `documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md`. 
   - Workspace layout per design
   - Upload with progress and per-type errors; local storage and LLM-sharing notes
   - Metadata panel; `VideoPlayer` with play, pause, seek
+  - Test a 100 MB+ upload and Range seeking through the `/api/*` proxy; fall back to `proxyClientMaxBodySize` or direct upload with CORS if needed
   - Tests: upload error states; metadata rendering
   - Real API after: B5
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_

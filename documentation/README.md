@@ -52,6 +52,7 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | `.kiro/specs/mmss-backend/` | `requirements.md`, `design.md`, `tasks.md` for Plan A |
 | `.kiro/specs/mmss-frontend/` | `requirements.md`, `design.md`, `tasks.md` for Plan B |
 | `.kiro/hooks/` | `backend-tests.json`, `contract-sync.json`, `frontend-checks.json`, `safety-language-check.json` (all run on file save) |
+| `.kiro/skills/` | 16 on-demand skills. Backend: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing`. Shared: `mmss-safety-review`, `mmss-team-workflow`. |
 
 ## Decisions made while writing these documents
 
@@ -75,3 +76,15 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 - Hook files are listed as `*.kiro.hook`. The hooks were created as JSON files in `.kiro/hooks/` (see the `.kiro` folder table above).
 - `.kiro/agents/*.md` for custom development agents: confirm the format your Kiro version supports before relying on it in the write-up.
 - The root `README.md` still says "A system of sorts" and should be replaced with a project overview, setup steps, and limitations before submission.
+
+## Open spec gaps (found while writing the skills)
+
+These are small inconsistencies or untested assumptions. Each has an owner task. Resolve them with a failing test first, then update the affected document in the same commit.
+
+| ID | Gap | Task | Where it is described |
+| --- | --- | --- | --- |
+| G-1 | Event `sequence` order versus events that are confirmed late but carry earlier timestamps (entry, exit, track lost). Numbering at emission time breaks INV-2 and `after_sequence` polling. Proposed fix: a hold-back buffer that releases events below a watermark. | B10 | `.kiro/skills/mmss-zones-events/SKILL.md` |
+| G-2 | A dwell threshold crossed while the zone state is `ExitingPending`. ARCHITECTURE section 5.2 says dwell keeps counting but the diagram emits the event only from `Inside`. Could place a dwell event after its own exit (INV-4). | B10 | same |
+| G-3 | Whether Next.js `rewrites()` buffer or truncate large request bodies (documented default 10 MB for proxied bodies). Uploads up to 500 MB and Range seeking must be tested through the proxy. May require CORS on the API. | F4 | `.kiro/skills/mmss-nextjs-app/SKILL.md` |
+| G-4 | The template `DOCKERFILE` checks `/`, starts the API without migrations, and `config_file.json` listens on `0.0.0.0` even for local runs (NFR-8 says localhost by default). | B1 | `.kiro/skills/mmss-docker-compose/SKILL.md` |
+| G-5 | `secure_file_io` has no streaming writer, so large uploads need a small helper that keeps the same path confinement. | B5 | `.kiro/skills/mmss-fastapi/SKILL.md` |

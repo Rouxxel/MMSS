@@ -25,11 +25,14 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Asks for changes |
 | `.kiro/steering/*` | Backend | Proposes edits in chat |
 | `.kiro/specs/mmss-backend/`, `.kiro/hooks/backend-tests.json`, `.kiro/hooks/contract-sync.json` | Backend | |
+| `.kiro/skills/` backend skills: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose` | Backend | |
 | `documentation/technical/*.md`, `documentation/quality/TESTING_STRATEGY.md`, root `AGENTS.md` | Backend | |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend | Never edits |
 | `.kiro/specs/mmss-frontend/`, `.kiro/hooks/frontend-checks.json` | Frontend | |
+| `.kiro/skills/` frontend skills: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing` | Frontend | |
 | Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend | Sends notes |
 | `.kiro/hooks/safety-language-check.json` | Shared | Tell the other person before editing |
+| `.kiro/skills/mmss-safety-review`, `.kiro/skills/mmss-team-workflow` | Shared | Tell the other person before editing |
 | Demo footage | Both | Recorded together |
 
 ## 2. Push rules
@@ -149,6 +152,28 @@ These are open inputs. Add them when available; tasks that need them say so.
 - Hooks are in `.kiro/hooks/`. Open Kiro's **Agent Hooks** panel once after pulling to confirm each hook loads. If one does not load or the format differs in your Kiro version, recreate it in that panel with the same trigger and prompt.
 - Check off tasks in `.kiro/specs/mmss-backend/tasks.md` as you finish them.
 
+- Skills live in `.kiro/skills/<name>/SKILL.md`. Kiro loads a skill when your request matches its description, or you can name it in chat. Read the matching skill before you start a task.
+
+### Skills by task
+
+| Task | Skills |
+| --- | --- |
+| B1 | `mmss-docker-compose`, `mmss-fastapi`, `mmss-backend-testing`, `mmss-team-workflow` |
+| B2 | `mmss-fastapi`, `mmss-database-jobs`, `mmss-backend-testing` |
+| B3 | `mmss-pydantic-contracts`, `mmss-fastapi`, `mmss-backend-testing` |
+| B4 | `mmss-fastapi`, `mmss-database-jobs` |
+| B5 | `mmss-fastapi`, `mmss-video-pipeline` |
+| B6 | `mmss-zones-events`, `mmss-pydantic-contracts` |
+| B7 | `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-docker-compose` |
+| B8 | `mmss-detection-tracking`, `mmss-docker-compose` |
+| B9 | `mmss-detection-tracking`, `mmss-video-pipeline`, `mmss-database-jobs` |
+| B10 | `mmss-zones-events`, `mmss-backend-testing` |
+| B11 | `mmss-zones-events`, `mmss-database-jobs` |
+| B12 | `mmss-llm-agents`, `mmss-backend-testing`, `mmss-safety-review` |
+| B13 | `mmss-fastapi`, `mmss-database-jobs` |
+| B14 | `mmss-llm-agents`, `mmss-safety-review` |
+| B15 | `mmss-backend-testing`, `mmss-safety-review`, `mmss-docker-compose` |
+
 ---
 
 ## 9. Tasks
@@ -168,6 +193,7 @@ These are open inputs. Add them when available; tasks that need them say so.
     - `web`: placeholder that builds `frontend/Dockerfile` on `127.0.0.1:3000:3000`. Comment it out until the partner finishes F1.
   - Root `.env.example` with every variable in [TECH_STACK.md](../technical/TECH_STACK.md) section 5.2. No secrets.
   - Remove `backend/docker-compose.yml` or leave a comment pointing to the root file.
+  - Update `backend/DOCKERFILE`: point the health check at `/api/health`, run `alembic upgrade head` before starting the API, create `/data` owned by `appuser`, and add a `HOST` env override that defaults to `127.0.0.1` so `python main.py` does not listen on the LAN (see `mmss-docker-compose`).
 - **Tests:** `tests/integration/test_health.py` calls `/api/health` and gets 200 with `status: ok`.
 - **Demo:** `docker compose up db api` serves `/api/health` and `/docs`. `.kiro/` is committed.
 - **Unblocks:** F1 (the `web` service slot).
@@ -284,6 +310,7 @@ These are open inputs. Add them when available; tasks that need them say so.
   - Migration for `events`.
   - Real `GET /events?after_sequence=` with filters by type, track, and zone.
   - A unit test asserts that `src/events/` and `src/zones/` never import `src/llm/`.
+  - Resolve two spec gaps first, each with a failing test, and update ARCHITECTURE.md in the same commit: (1) event numbering versus events discovered late with earlier timestamps (hold-back watermark, so `sequence` order matches INV-2 and `after_sequence` polling), and (2) a dwell threshold crossed while an exit is pending. Details in `mmss-zones-events`.
 - **Tests:** property tests P-2 to P-7; scripted scenarios S-1, S-2, S-5, S-8.
 - **Demo:** the demo clip yields entry, dwell, and exit events at the expected times.
 - **Unblocks:** F6.

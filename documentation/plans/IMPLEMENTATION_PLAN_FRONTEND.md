@@ -21,14 +21,17 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | --- | --- | --- |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend | Never edits |
 | `.kiro/specs/mmss-frontend/`, `.kiro/hooks/frontend-checks.json` | Frontend | |
+| `.kiro/skills/` frontend skills: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing` | Frontend | |
 | Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend | Sends notes |
 | Demo video and Devpost write-up | Frontend | Reviews |
 | `backend/**` | Backend | Never edits |
 | `contracts/openapi.json` (generated) | Backend | Reads only |
 | Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Ask for changes |
 | `.kiro/steering/*` | Backend | Propose edits in chat |
+| `.kiro/skills/` backend skills (`mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`) | Backend | Propose edits in chat |
 | `scenarios/*.json`, `sample-videos/README.md` | Backend | Reads only |
 | `.kiro/hooks/safety-language-check.json` | Shared | Tell the other person before editing |
+| `.kiro/skills/mmss-safety-review`, `.kiro/skills/mmss-team-workflow` | Shared | Tell the other person before editing |
 | Demo footage | Both | Recorded together |
 
 If the frontend needs a Compose change (for example an environment variable for `web`), ask the backend owner to add it.
@@ -101,6 +104,25 @@ frontend/
 - Read `.kiro/steering/` before starting. The backend owner maintains it; propose changes in chat.
 - Hooks are in `.kiro/hooks/`. Open Kiro's **Agent Hooks** panel once after pulling to confirm each hook loads. If one does not load or the format differs in your Kiro version, recreate it in that panel with the same trigger and prompt.
 - Check off tasks in `.kiro/specs/mmss-frontend/tasks.md` as you finish them.
+
+- Skills live in `.kiro/skills/<name>/SKILL.md`. Kiro loads a skill when your request matches its description, or you can name it in chat. Read the matching skill before you start a task.
+
+### Skills by task
+
+| Task | Skills |
+| --- | --- |
+| F1 | `mmss-nextjs-app`, `mmss-ui-design`, `mmss-frontend-testing` |
+| F2 | `mmss-api-client`, `mmss-ui-design` |
+| F3 | `mmss-api-client`, `mmss-ui-design` |
+| F4 | `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay` |
+| F5 | `mmss-video-overlay`, `mmss-frontend-testing` |
+| F6 | `mmss-api-client`, `mmss-frontend-testing` |
+| F7 | `mmss-video-overlay` |
+| F8 | `mmss-api-client`, `mmss-ui-design` |
+| F9 | `mmss-ui-design`, `mmss-safety-review` |
+| F10 | `mmss-ui-design`, `mmss-api-client` |
+| F11 | `mmss-api-client`, `mmss-ui-design` |
+| F12 | `mmss-frontend-testing`, `mmss-safety-review`, `mmss-team-workflow` |
 - Keep notes of how you used specs, steering, and hooks. They feed `documentation/KIRO_WRITEUP.md` in F12.
 
 ---
@@ -118,6 +140,7 @@ frontend/
   - `frontend/.gitignore` (`node_modules`, `.next`, coverage) and `frontend/Dockerfile` (node:24-slim, production build, port 3000).
   - Scripts: `dev`, `build`, `start`, `lint`, `typecheck` (`tsc --noEmit`), `test` (`vitest --run`).
   - Ask the backend owner to uncomment the `web` service in the root Compose file.
+  - Disable Next.js telemetry (`NEXT_TELEMETRY_DISABLED=1`) and use local fonts or system fonts so the build works offline (see `mmss-nextjs-app`).
 - **Tests:** Vitest setup; a render test for the navigation.
 - **Demo:** `docker compose up` shows the dark shell at `localhost:3000`.
 - **Needs from backend:** nothing.
@@ -127,6 +150,7 @@ frontend/
 - **Objective:** typed, validated data access that works with mocks or the real API.
 - **Guidance:**
   - `npm run gen:api` runs openapi-typescript on `../contracts/openapi.json` and writes `lib/api/schema.ts`.
+  - Commit the generated `lib/api/schema.ts`. The Docker build context is `frontend/` only and cannot see `../contracts`.
   - Typed fetch client that parses `application/problem+json` into an `ApiError` with `type`, `status`, `detail`.
   - Zod schemas for every response the UI uses.
   - TanStack Query provider and query hooks per resource.
@@ -155,6 +179,7 @@ frontend/
   - Upload with a progress bar and a clear message for each problem type (`video-too-large`, `video-unsupported-type`, `video-invalid`, `video-too-long`, `video-already-uploaded`).
   - Show "Videos are stored locally on this machine in the MMSS data volume and are never uploaded elsewhere." Also show the LLM-sharing note from [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 5.4.
   - Metadata panel. `VideoPlayer` uses `/api/sessions/{id}/video` with play, pause, and seek.
+  - Test the proxy early: upload a file of at least 100 MB through `localhost:3000` and compare sizes, and confirm seeking sends `Range` requests that get `206`. Next.js documents a 10 MB default for buffered proxy bodies, and I could not confirm it applies to plain rewrites. If uploads are cut off, raise `experimental.proxyClientMaxBodySize`, or upload directly to the API origin and ask the backend owner to enable CORS for `http://localhost:3000` (see `mmss-nextjs-app`).
 - **Tests:** upload error states; metadata rendering.
 - **Demo:** upload the demo clip and seek through it.
 - **Needs from backend:** B5 (real).

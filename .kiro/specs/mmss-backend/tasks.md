@@ -9,6 +9,7 @@ Tasks match B1 to B15 in `documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md`. C
   - Remove Redis from `root_endpoint.py`, `main.py`, `src/resources/cache/`, and `requirements.txt`
   - Move health to `/api/health` via `config_file.json`
   - Write root `docker-compose.yml` (`db`, `api` on `127.0.0.1:8000`, commented `web` placeholder, volumes `mmss-db` and `mmss-data`) and root `.env.example`
+  - Update `backend/DOCKERFILE`: health check at `/api/health`, migrations before start, `/data` owned by `appuser`, `HOST` env override defaulting to `127.0.0.1`
   - Test: `tests/integration/test_health.py`
   - _Requirements: 11.1, 11.2, 11.6_
 
@@ -78,6 +79,7 @@ Tasks match B1 to B15 in `documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md`. C
   - `track_lifecycle.py`, `zone_state_machine.py`, `emitter.py`; `events` migration
   - `GET /events?after_sequence=` with filters
   - Import check: `events/` and `zones/` never import `llm/`
+  - Resolve two spec gaps with failing tests first (event numbering watermark, dwell during exit-pending) and update ARCHITECTURE.md; see the `mmss-zones-events` skill
   - Tests: P-2 to P-7; scenarios S-1, S-2, S-5, S-8
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
