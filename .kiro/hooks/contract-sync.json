@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Contract sync",
+      "trigger": "PostFileSave",
+      "description": "After a backend Pydantic model file is saved, regenerate contracts/openapi.json and flag breaking changes.",
+      "matcher": "backend[\\\\/]src[\\\\/]models[\\\\/].*\\.py$",
+      "action": {
+        "type": "agent",
+        "prompt": "A backend contract model was just saved. From the backend/ directory, run: python scripts/export_openapi.py (skip with a note if the script does not exist yet). Then run git diff on contracts/openapi.json. Follow the contract change protocol in .kiro/steering/event-contracts.md: list added, removed, and changed fields. If any change is breaking (a removed or renamed field, a changed type, a new required field, or a removed enum value), warn clearly that the frontend owner must be told before pushing, and that contracts/openapi.json must be committed in the same commit as the model change."
+      }
+    }
+  ]
+}

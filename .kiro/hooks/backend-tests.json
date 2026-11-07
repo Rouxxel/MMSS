@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Backend tests",
+      "trigger": "PostFileSave",
+      "description": "After a backend Python file is saved, run the fast backend test suite and report failures.",
+      "matcher": "backend[\\\\/].*\\.py$",
+      "action": {
+        "type": "agent",
+        "prompt": "A backend Python file was just saved. From the backend/ directory, run: python -m pytest -m \"not slow and not llm\" -q. Report a short summary of passes and failures. If a failure is caused by the file that was just edited, propose or apply a minimal fix to that file only. Do not edit files outside backend/ and do not change unrelated tests."
+      }
+    }
+  ]
+}

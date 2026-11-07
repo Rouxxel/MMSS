@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Safety and language check",
+      "trigger": "PostFileSave",
+      "description": "After agent, LLM, or frontend feature code is saved, review it against the MMSS AI safety rules.",
+      "matcher": "(backend[\\\\/]src[\\\\/](agents|llm)[\\\\/]|frontend[\\\\/]features[\\\\/])",
+      "action": {
+        "type": "agent",
+        "prompt": "A file containing agent logic, LLM code, prompts, or user-facing UI was just saved. Review only that file against .kiro/steering/ai-safety.md. Check for: prohibited capabilities (facial recognition, identity matching, re-identification, demographic inference, intent inference, autonomous actions, sending frames or images to an LLM); prohibited terms in generated text, templates, prompts, or UI copy (exempt fixed text that negates them, such as 'does not indicate intent'); priority labeled as anything other than 'Review priority'; missing provenance labels (Observed, AI interpretation, AI interpretation (template), Human decision); and any path that lets an LLM set priority, timestamps, track IDs, or evidence. Report each violation with the line and a suggested fix. If there are none, reply with one line saying the file passes."
+      }
+    }
+  ]
+}

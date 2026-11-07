@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Frontend checks",
+      "trigger": "PostFileSave",
+      "description": "After a frontend TypeScript file is saved, run lint and type checking and report issues.",
+      "matcher": "frontend[\\\\/].*\\.tsx?$",
+      "action": {
+        "type": "agent",
+        "prompt": "A frontend TypeScript file was just saved. From the frontend/ directory, run npm run lint and then npm run typecheck (skip with a note if frontend/package.json does not exist yet). Report a short summary of errors. If an error is in the file that was just edited, propose or apply a minimal fix to that file only. Do not edit files outside frontend/ and never hand-edit generated API types in lib/api/schema.ts."
+      }
+    }
+  ]
+}
