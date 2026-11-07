@@ -10,7 +10,7 @@
 | Hackathon | Kiroween 2026, Frankenstein category |
 | Submission deadline | 2026-12-04, 2:00 PM Pacific Time |
 
-Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [AGENTS.md](AGENTS.md), [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md), [TESTING_STRATEGY.md](TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [ROADMAP.md](ROADMAP.md).
+Related documents: [ARCHITECTURE.md](../technical/ARCHITECTURE.md), [TECH_STACK.md](../technical/TECH_STACK.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [API.md](../technical/API.md), [AGENTS.md](../../AGENTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -167,7 +167,7 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | FR-INC-1 | The system opens a candidate incident when a rule fires (dwell threshold exceeded, or entry when "alert on entry" is on). | M |
 | FR-INC-2 | The system does not create duplicate incidents for the same run, track, zone, rule, and stay. | M |
 | FR-INC-3 | When the incident's sequence closes (track exits, track is lost, or video ends), the orchestrator runs the agent workflow. | M |
-| FR-INC-4 | The agent workflow runs Vision Analysis, Behavior Analysis, Safety and Risk Assessment, and Incident Investigator in that order. See [AGENTS.md](AGENTS.md). | M |
+| FR-INC-4 | The agent workflow runs Vision Analysis, Behavior Analysis, Safety and Risk Assessment, and Incident Investigator in that order. See [AGENTS.md](../../AGENTS.md). | M |
 | FR-INC-5 | The review priority (`low`, `medium`, `high`) is computed by a documented deterministic policy, not by an LLM. | M |
 | FR-INC-6 | All agent outputs are validated against schemas and against the input (grounding). Invalid LLM output falls back to a template. | M |
 | FR-INC-7 | If any agent fails, the incident is still shown with status `analysis_incomplete` and the partial findings. | M |
@@ -181,7 +181,7 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | FR-INV-2 | Evidence frames include at least the entry frame, the threshold frame, and the exit or last-seen frame, each with the tracked box annotated. | M |
 | FR-INV-3 | Clicking an evidence frame or timeline entry seeks the video to that timestamp. | M |
 | FR-INV-4 | The system generates a structured incident report (JSON) and renders it in the UI. | M |
-| FR-INV-5 | Every report contains a fixed limitations statement (see [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md)). | M |
+| FR-INV-5 | Every report contains a fixed limitations statement (see [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md)). | M |
 | FR-INV-6 | The user can download the report as Markdown. | S |
 | FR-INV-7 | PDF export. | C |
 
@@ -237,7 +237,7 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 | Demo scenario (warehouse, see [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md)) runs end to end | 10 consecutive successful runs before recording |
 | Scenario test suite outcomes match documented expectations | 100% of MVP scenarios |
 | LLM outputs that reach the UI with an ungrounded reference (unknown event, track, timestamp, or frame) | 0 |
-| Prohibited terms (see [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md)) in generated reports | 0 |
+| Prohibited terms (see [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md)) in generated reports | 0 |
 | Time from opening the app to a reviewed incident in the demo | 3 minutes or less |
 
 ## 10. Scope summary
@@ -253,9 +253,9 @@ Priority uses MoSCoW: **M** = Must (MVP), **S** = Should (MVP if time allows), *
 ## 11. Assumptions and dependencies
 
 - The demo machine is a laptop without a usable GPU inside Docker. All performance targets assume CPU inference.
-- Sample videos are recorded by the team with consenting participants, or are licensed for this use (see [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md)).
+- Sample videos are recorded by the team with consenting participants, or are licensed for this use (see [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md)).
 - An OpenAI-compatible LLM endpoint is available during development. The demo must also work without it.
-- Detector weights are Apache-2.0 licensed RF-DETR checkpoints, downloaded at image build time (see [TECH_STACK.md](TECH_STACK.md)).
+- Detector weights are Apache-2.0 licensed RF-DETR checkpoints, downloaded at image build time (see [TECH_STACK.md](../technical/TECH_STACK.md)).
 
 ## 12. Risks
 

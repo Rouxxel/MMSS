@@ -1,6 +1,6 @@
 # Implementation Plan: MMSS Backend
 
-Tasks match B1 to B15 in `documentation/IMPLEMENTATION_PLAN_BACKEND.md`. Check off each task when its tests pass and its demo works.
+Tasks match B1 to B15 in `documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md`. Check off each task when its tests pass and its demo works.
 
 - [ ] 1. Repository foundation and `.kiro` setup (B1)
   - Confirm `.kiro/steering/`, `.kiro/specs/mmss-backend/`, and `.kiro/hooks/` are committed; open the Agent Hooks panel to confirm hooks load

@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [DATA_CONTRACTS.md](DATA_CONTRACTS.md) section 4 (invariants), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md), [AGENTS.md](AGENTS.md) |
+| Related | [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) section 4 (invariants), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md), [AGENTS.md](../../AGENTS.md) |
 
 The simulator makes MMSS unusually testable: the same video and configuration can be replayed any number of times. Most logic downstream of the detector is pure Python, so it can be tested without a model or a video.
 
@@ -57,7 +57,7 @@ cd frontend; npm run lint; npm run typecheck; npx vitest --run
 | Agent cores | Each signal in the Vision agent table; Behavior pattern checks; Investigator evidence selection order and dedup. |
 | Templates | Snapshot tests for each agent template and timeline description. |
 | Schemas | Each contract rejects extra fields, invalid enums, and out-of-range values. |
-| API | Problem details shape for each error type in [API.md](API.md). |
+| API | Problem details shape for each error type in [API.md](../technical/API.md). |
 
 ## 4. Property-based tests
 
@@ -149,5 +149,5 @@ Planned hooks (defined during Phase 1 and documented only once they exist):
 - Unit tests for new logic, and a property test where an invariant applies.
 - Relevant scenario tests still pass.
 - Ruff, mypy (strict modules), ESLint, and `tsc` pass.
-- Contracts changed? `schema_version` reviewed and [DATA_CONTRACTS.md](DATA_CONTRACTS.md) updated.
+- Contracts changed? `schema_version` reviewed and [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) updated.
 - No prohibited capability or language introduced ([SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md)).

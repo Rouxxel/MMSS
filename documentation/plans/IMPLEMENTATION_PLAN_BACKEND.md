@@ -7,7 +7,7 @@
 | Last updated | 2026-11-07 |
 | Kiro spec | `.kiro/specs/mmss-backend/` |
 | Partner plan | [IMPLEMENTATION_PLAN_FRONTEND.md](IMPLEMENTATION_PLAN_FRONTEND.md) |
-| Related | [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [AGENTS.md](AGENTS.md), [TESTING_STRATEGY.md](TESTING_STRATEGY.md) |
+| Related | [PRD.md](../product/PRD.md), [ARCHITECTURE.md](../technical/ARCHITECTURE.md), [API.md](../technical/API.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [AGENTS.md](../../AGENTS.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md) |
 
 This plan covers everything under `backend/`, the shared infrastructure files, and the backend half of the Kiro setup. It starts from the existing FastAPI template in `backend/`.
 
@@ -25,10 +25,10 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Asks for changes |
 | `.kiro/steering/*` | Backend | Proposes edits in chat |
 | `.kiro/specs/mmss-backend/`, `.kiro/hooks/backend-tests.json`, `.kiro/hooks/contract-sync.json` | Backend | |
-| `documentation/{ARCHITECTURE,TECH_STACK,API,DATA_CONTRACTS,AGENTS,TESTING_STRATEGY}.md` | Backend | |
+| `documentation/technical/*.md`, `documentation/quality/TESTING_STRATEGY.md`, root `AGENTS.md` | Backend | |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend | Never edits |
 | `.kiro/specs/mmss-frontend/`, `.kiro/hooks/frontend-checks.json` | Frontend | |
-| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/DEMO_SCENARIOS.md` | Frontend | Sends notes |
+| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend | Sends notes |
 | `.kiro/hooks/safety-language-check.json` | Shared | Tell the other person before editing |
 | Demo footage | Both | Recorded together |
 
@@ -139,7 +139,7 @@ These are open inputs. Add them when available; tasks that need them say so.
 | Resource | Needed by | Notes |
 | --- | --- | --- |
 | OpenAI-compatible LLM provider, base URL, and model | B14 | Must support JSON schema or JSON mode. Put the key in `.env` only. |
-| Demo footage and supporting clips (S-1 to S-7) | B8, B15 | Record together. Follow [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) section 6. |
+| Demo footage and supporting clips (S-1 to S-7) | B8, B15 | Record together. Follow [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 6. |
 | Demo laptop specs | B8 | CPU model and RAM, for the performance spike. |
 | Real zone coordinates for `warehouse-demo.json` | B6 | Taken from the recorded footage. |
 
@@ -166,7 +166,7 @@ These are open inputs. Add them when available; tasks that need them say so.
     - `db`: postgres:17, internal only, volume `mmss-db`.
     - `api`: builds `backend/` (`DOCKERFILE`), port `127.0.0.1:8000:8000`, volume `mmss-data:/data`, `env_file: .env`.
     - `web`: placeholder that builds `frontend/Dockerfile` on `127.0.0.1:3000:3000`. Comment it out until the partner finishes F1.
-  - Root `.env.example` with every variable in [TECH_STACK.md](TECH_STACK.md) section 5.2. No secrets.
+  - Root `.env.example` with every variable in [TECH_STACK.md](../technical/TECH_STACK.md) section 5.2. No secrets.
   - Remove `backend/docker-compose.yml` or leave a comment pointing to the root file.
 - **Tests:** `tests/integration/test_health.py` calls `/api/health` and gets 200 with `status: ok`.
 - **Demo:** `docker compose up db api` serves `/api/health` and `/docs`. `.kiro/` is committed.
@@ -189,11 +189,11 @@ These are open inputs. Add them when available; tasks that need them say so.
 
 ### Task B3: Contract skeleton
 
-- **Objective:** every endpoint in [API.md](API.md) exists with its final request and response models, returns fixture data, and `contracts/openapi.json` is committed.
+- **Objective:** every endpoint in [API.md](../technical/API.md) exists with its final request and response models, returns fixture data, and `contracts/openapi.json` is committed.
 - **Guidance:**
-  - Implement every Pydantic model and enum from [DATA_CONTRACTS.md](DATA_CONTRACTS.md) in `src/models/`, with `extra="forbid"` on inbound models.
+  - Implement every Pydantic model and enum from [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) in `src/models/`, with `extra="forbid"` on inbound models.
   - Create router files: `health`, `system`, `stats`, `sessions`, `video`, `zones`, `scenarios`, `runs`, `detections`, `events`, `incidents`, `reviews`, `reports`, `frames`. Each route has a typed `response_model`.
-  - Stubs return fixtures from `tests/fixtures/contract_examples.py` that match the warehouse demo in [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md).
+  - Stubs return fixtures from `tests/fixtures/contract_examples.py` that match the warehouse demo in [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md).
   - `scripts/export_openapi.py` writes `contracts/openapi.json` with sorted keys.
   - Tell the partner the contract is frozen as v1.0.
 - **Tests:** P-12 round-trip for every model; `extra="forbid"` rejection tests; snapshot test that the committed `openapi.json` matches the app.
@@ -258,7 +258,7 @@ These are open inputs. Add them when available; tasks that need them say so.
   - `src/detection/`: `Detector` protocol, `RFDetrDetector` (person class only, downscale to `INFERENCE_MAX_WIDTH`, scale boxes back), `FakeDetector` (scripted JSON timeline).
   - `src/tracking/`: `Tracker` protocol, ByteTrack adapter (fallback: supervision's ByteTrack), `PassthroughTracker`.
   - `scripts/benchmark_detector.py` reports frames per second for Nano and Small at widths 640 and 960, inside Docker.
-  - Record results in [TECH_STACK.md](TECH_STACK.md). Confirm the checkpoint license and record it in `backend/MODEL_LICENSES.md`. Download weights during `docker build`.
+  - Record results in [TECH_STACK.md](../technical/TECH_STACK.md). Confirm the checkpoint license and record it in `backend/MODEL_LICENSES.md`. Download weights during `docker build`.
   - Confirm or adjust NFR-1 and the default `sampling_fps`.
 - **Tests:** box scaling unit test; `FakeDetector` follows its script; `slow` smoke test of the real model on one frame.
 - **Demo:** benchmark output and the chosen defaults.
@@ -280,7 +280,7 @@ These are open inputs. Add them when available; tasks that need them say so.
 
 - **Objective:** deterministic, ordered events.
 - **Guidance:**
-  - `src/events/track_lifecycle.py`, `src/events/zone_state_machine.py` ([ARCHITECTURE.md](ARCHITECTURE.md) section 5.2), `src/events/emitter.py` (sequence by the documented sort key).
+  - `src/events/track_lifecycle.py`, `src/events/zone_state_machine.py` ([ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 5.2), `src/events/emitter.py` (sequence by the documented sort key).
   - Migration for `events`.
   - Real `GET /events?after_sequence=` with filters by type, track, and zone.
   - A unit test asserts that `src/events/` and `src/zones/` never import `src/llm/`.
@@ -305,7 +305,7 @@ These are open inputs. Add them when available; tasks that need them say so.
 
 - **Objective:** the full investigation runs with templates only.
 - **Guidance:**
-  - `src/orchestration/`: workflow, one context builder per agent, step failure rules ([AGENTS.md](AGENTS.md) section 5.2), one transaction per step.
+  - `src/orchestration/`: workflow, one context builder per agent, step failure rules ([AGENTS.md](../../AGENTS.md) section 5.2), one transaction per step.
   - `src/agents/`: Vision, Behavior, Risk (`policy-v1`), and Investigator deterministic cores, plus template text.
   - `src/investigation/`: timeline builder, evidence selection (max 6, ordered), report builder, Markdown renderer.
   - Migrations for `agent_findings`, `reports`, `incident_events`.
@@ -319,7 +319,7 @@ These are open inputs. Add them when available; tasks that need them say so.
 - **Objective:** operators can record decisions.
 - **Guidance:**
   - Migration for `reviews` (append-only).
-  - `POST /review` with dismiss-reason and note rules and the status transitions in [ARCHITECTURE.md](ARCHITECTURE.md) section 7.1. Returns 409 `incident-not-reviewable` for `open`, `pending_analysis`, and `analyzing`.
+  - `POST /review` with dismiss-reason and note rules and the status transitions in [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 7.1. Returns 409 `incident-not-reviewable` for `open`, `pending_analysis`, and `analyzing`.
   - Reviews appear in the report's `human_review` at read time.
 - **Tests:** every valid and invalid transition; dismiss without a reason returns 422; annotate without a note returns 422.
 - **Demo:** acknowledge, then dismiss; both appear in the history.

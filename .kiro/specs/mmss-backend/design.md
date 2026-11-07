@@ -6,12 +6,12 @@ The backend is a FastAPI API plus a worker process, sharing one PostgreSQL datab
 
 Detailed references (not repeated here):
 
-- Architecture: #[[file:documentation/ARCHITECTURE.md]]
-- API: #[[file:documentation/API.md]]
-- Contracts and invariants: #[[file:documentation/DATA_CONTRACTS.md]]
-- Agents and guardrails: #[[file:documentation/AGENTS.md]]
-- Tests: #[[file:documentation/TESTING_STRATEGY.md]]
-- Plan: #[[file:documentation/IMPLEMENTATION_PLAN_BACKEND.md]]
+- Architecture: #[[file:documentation/technical/ARCHITECTURE.md]]
+- API: #[[file:documentation/technical/API.md]]
+- Contracts and invariants: #[[file:documentation/technical/DATA_CONTRACTS.md]]
+- Agents and guardrails: #[[file:AGENTS.md]]
+- Tests: #[[file:documentation/quality/TESTING_STRATEGY.md]]
+- Plan: #[[file:documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md]]
 
 ## Layout
 

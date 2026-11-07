@@ -6,12 +6,12 @@ A Next.js App Router application in TypeScript strict mode, styled with Tailwind
 
 References (not repeated here):
 
-- UI architecture: #[[file:documentation/ARCHITECTURE.md]] section 10
-- API behavior: #[[file:documentation/API.md]]
-- Contracts: #[[file:documentation/DATA_CONTRACTS.md]]
-- UI safety rules: #[[file:documentation/SAFETY_AND_PRIVACY.md]]
-- Demo walkthrough: #[[file:documentation/DEMO_SCENARIOS.md]]
-- Plan: #[[file:documentation/IMPLEMENTATION_PLAN_FRONTEND.md]]
+- UI architecture: #[[file:documentation/technical/ARCHITECTURE.md]] section 10
+- API behavior: #[[file:documentation/technical/API.md]]
+- Contracts: #[[file:documentation/technical/DATA_CONTRACTS.md]]
+- UI safety rules: #[[file:documentation/quality/SAFETY_AND_PRIVACY.md]]
+- Demo walkthrough: #[[file:documentation/product/DEMO_SCENARIOS.md]]
+- Plan: #[[file:documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md]]
 
 ## Layout
 

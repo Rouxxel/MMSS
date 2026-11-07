@@ -4,7 +4,7 @@ inclusion: always
 
 # MMSS product context
 
-Full detail: #[[file:documentation/PRD.md]]
+Full detail: #[[file:documentation/product/PRD.md]]
 
 ## What MMSS is
 

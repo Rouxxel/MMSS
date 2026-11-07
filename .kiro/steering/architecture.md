@@ -4,7 +4,7 @@ inclusion: always
 
 # MMSS architecture and team boundaries
 
-Full detail: #[[file:documentation/ARCHITECTURE.md]] and #[[file:documentation/API.md]]
+Full detail: #[[file:documentation/technical/ARCHITECTURE.md]] and #[[file:documentation/technical/API.md]]
 
 ## Components
 
@@ -74,10 +74,10 @@ Two people push directly to `main`. File ownership prevents clashes. Never edit 
 | Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend |
 | `.kiro/steering/*` | Backend (partner proposes edits) |
 | `.kiro/specs/mmss-backend/`, backend hooks (`backend-tests`, `contract-sync`) | Backend |
-| `documentation/{ARCHITECTURE,TECH_STACK,API,DATA_CONTRACTS,AGENTS,TESTING_STRATEGY}.md` | Backend |
+| `documentation/technical/*.md`, `documentation/quality/TESTING_STRATEGY.md`, root `AGENTS.md` | Backend |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend (partner) |
 | `.kiro/specs/mmss-frontend/`, frontend hooks (`frontend-checks`) | Frontend |
-| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/DEMO_SCENARIOS.md` | Frontend |
+| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend |
 | `.kiro/hooks/safety-language-check` | Shared (either may edit after telling the other) |
 
 ## Push rules

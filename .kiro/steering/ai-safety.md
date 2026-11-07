@@ -4,7 +4,7 @@ inclusion: always
 
 # MMSS AI safety and privacy rules
 
-Full detail: #[[file:documentation/SAFETY_AND_PRIVACY.md]] and #[[file:documentation/AGENTS.md]]
+Full detail: #[[file:documentation/quality/SAFETY_AND_PRIVACY.md]] and #[[file:AGENTS.md]]
 
 MMSS is a decision-support tool. These rules apply to all code, prompts, UI copy, tests, and documentation.
 

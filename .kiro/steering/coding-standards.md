@@ -35,7 +35,7 @@ inclusion: always
 - Prefix, tag, routes, and rate limits come from `config_file.json` under `endpoints`. Do not hard-code them.
 - Polling endpoints (`status`, `events`, `detections`, incident reads) allow 600 requests per minute. Upload allows 10 per minute.
 - Routers stay thin. Business logic goes in `src/services/`.
-- Errors are raised as `MmssError(type, status, detail)` and rendered as RFC 9457 `application/problem+json` by the global handler. Error `type` values are listed in `documentation/API.md` section 3.
+- Errors are raised as `MmssError(type, status, detail)` and rendered as RFC 9457 `application/problem+json` by the global handler. Error `type` values are listed in `documentation/technical/API.md` section 3.
 
 ### Models and data
 
@@ -54,7 +54,7 @@ inclusion: always
 
 - pylint with the repo's `backend/.pylintrc`.
 - Type hints on every public function.
-- Tests in `backend/tests/`, files named `test_*.py`. Use Hypothesis for invariants (`documentation/DATA_CONTRACTS.md` section 4).
+- Tests in `backend/tests/`, files named `test_*.py`. Use Hypothesis for invariants (`documentation/technical/DATA_CONTRACTS.md` section 4).
 - Markers: `slow` (real model or real video), `llm` (real LLM). The default run excludes both.
 
 ## Frontend (Next.js, TypeScript)
@@ -72,6 +72,6 @@ inclusion: always
 - Unit tests for new logic, and a property test where an invariant applies.
 - Relevant scenario tests still pass.
 - pylint and pytest pass (backend); ESLint, `tsc --noEmit`, and Vitest pass (frontend).
-- If a contract changed: `schema_version` reviewed, `contracts/openapi.json` regenerated, `documentation/DATA_CONTRACTS.md` updated.
+- If a contract changed: `schema_version` reviewed, `contracts/openapi.json` regenerated, `documentation/technical/DATA_CONTRACTS.md` updated.
 - No prohibited capability or language introduced (see `ai-safety.md`).
 - The matching task in `.kiro/specs/<side>/tasks.md` is checked off.

@@ -1,6 +1,6 @@
 # Implementation Plan: MMSS Frontend
 
-Tasks match F1 to F12 in `documentation/IMPLEMENTATION_PLAN_FRONTEND.md`. Each task notes when it can switch from mocks to the real API. Check off each task when its tests pass and its demo works.
+Tasks match F1 to F12 in `documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md`. Each task notes when it can switch from mocks to the real API. Check off each task when its tests pass and its demo works.
 
 - [ ] 1. Scaffold, theme, shell, and `.kiro` frontend setup (F1)
   - Next.js App Router, TypeScript strict, Tailwind, shadcn/ui, lucide-react; npm with committed lockfile
@@ -95,7 +95,7 @@ Tasks match F1 to F12 in `documentation/IMPLEMENTATION_PLAN_FRONTEND.md`. Each t
 - [ ] 12. Polish, end-to-end test, docs, demo (F12)
   - Empty, loading, error states; keyboard focus; contrast check
   - Playwright demo walkthrough, 10 passes in a row with `LLM_ENABLED=false`
-  - Root `README.md`; `documentation/KIRO_WRITEUP.md`; update `documentation/DEMO_SCENARIOS.md`
+  - Root `README.md`; `documentation/KIRO_WRITEUP.md`; update `documentation/product/DEMO_SCENARIOS.md`
   - Record the 3-minute video by Dec 2; submit on Devpost by Dec 3
   - Real API after: B15
   - _Requirements: 1.4, 12.1, 12.2, 12.3_

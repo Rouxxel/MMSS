@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [ARCHITECTURE.md](ARCHITECTURE.md) section 7, [DATA_CONTRACTS.md](DATA_CONTRACTS.md) section 3.9, [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) |
+| Related | [ARCHITECTURE.md](documentation/technical/ARCHITECTURE.md) section 7, [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md) section 3.9, [SAFETY_AND_PRIVACY.md](documentation/quality/SAFETY_AND_PRIVACY.md) |
 
 This document covers the agents that run **inside MMSS** at analysis time. Development-time Kiro agents (Architect, Vision Engineer, and so on) are a separate topic and are not described here.
 
@@ -53,7 +53,7 @@ What a context never contains: images, raw video, other incidents, other session
 
 ### 2.3 Output
 
-An `AgentFinding` as defined in [DATA_CONTRACTS.md](DATA_CONTRACTS.md), section 3.9, with agent-specific data in `output`.
+An `AgentFinding` as defined in [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md), section 3.9, with agent-specific data in `output`.
 
 ## 3. LLM guardrails
 
@@ -76,7 +76,7 @@ Every LLM response passes these checks before it is accepted.
 | Track references | Every `#<number>` or "track <number>" in text is in `allowed_references.track_ids`. |
 | Time references | Every time-like token (`mm:ss`, `mm:ss.s`, `h:mm:ss`, `<n> s`, `<n> seconds`) matches an allowed display time or measured value, within 0.1 s. |
 | Frame references | Every frame number cited is in `allowed_references.frame_numbers`. |
-| Prohibited language | No prohibited term from [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md), section 4 (case-insensitive, word boundaries). |
+| Prohibited language | No prohibited term from [SAFETY_AND_PRIVACY.md](documentation/quality/SAFETY_AND_PRIVACY.md), section 4 (case-insensitive, word boundaries). |
 | Identity | No attempt to describe identity: names, faces, ethnicity, gender, age estimates, clothing-based identification. Checked with a keyword list; flagged outputs are rejected. |
 | Length | Each text field 1 to 600 characters. |
 
@@ -189,7 +189,7 @@ The orchestrator copies `review_priority` onto the incident.
   4. Highest-confidence frame of the track during the stay.
   5. Up to two frames at the start and end of the longest gap, if the Vision agent flagged one.
 - **Uncertainties:** union of all agents' uncertainties, deduplicated, plus the fixed authorization statement: "The video does not establish whether the person was authorized to be in the area."
-- **Report:** assembled per [DATA_CONTRACTS.md](DATA_CONTRACTS.md), section 3.10, including the fixed `limitations` text.
+- **Report:** assembled per [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md), section 3.10, including the fixed `limitations` text.
 
 **LLM layer:** writes the `summary` paragraph (2 to 4 sentences) from the timeline, rules, priority, and uncertainties.
 
@@ -231,6 +231,6 @@ An incident in `analysis_incomplete` can still be reviewed.
 
 - Every agent's deterministic core is unit tested with handcrafted contexts.
 - Templates are snapshot tested.
-- The grounding validator is property tested: for random outputs containing references outside `allowed_references`, it always rejects. See [TESTING_STRATEGY.md](TESTING_STRATEGY.md).
+- The grounding validator is property tested: for random outputs containing references outside `allowed_references`, it always rejects. See [TESTING_STRATEGY.md](documentation/quality/TESTING_STRATEGY.md).
 - The `StubClient` returns scripted responses, including deliberately invalid ones, to test retry and fallback paths.
 - A small manual evaluation set (10 incidents) is reviewed before the demo for tone and accuracy with the real model.

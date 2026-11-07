@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [PRD.md](PRD.md), [AGENTS.md](AGENTS.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md) |
+| Related | [PRD.md](../product/PRD.md), [AGENTS.md](../../AGENTS.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) |
 
 MMSS is a decision-support tool. It does not replace trained security personnel and does not make decisions about people. This document turns the blueprint's safety principles into concrete, testable rules. The planned `.kiro/steering/ai-safety.md` steering file should summarize this document and link to it.
 
@@ -31,7 +31,7 @@ These must not be built, added as stretch goals, or enabled by configuration.
 2. Review priority is labeled "Review priority" everywhere, never "risk", "threat", or "severity".
 3. The incident view shows next to every priority: "Priority reflects configured site rules. It does not indicate intent."
 4. Operators can acknowledge, dismiss (with a reason), and annotate. These actions are append-only.
-5. Human decisions are visually distinct from observations and AI interpretations (see [ARCHITECTURE.md](ARCHITECTURE.md), section 10.4).
+5. Human decisions are visually distinct from observations and AI interpretations (see [ARCHITECTURE.md](../technical/ARCHITECTURE.md), section 10.4).
 
 ## 3. Explainability requirements
 

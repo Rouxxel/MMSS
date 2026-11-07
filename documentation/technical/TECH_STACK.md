@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [PRD.md](PRD.md) |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [PRD.md](../product/PRD.md) |
 
 This document lists the technologies MMSS uses, why each was chosen, and the licensing constraints that shaped the choices.
 
@@ -57,7 +57,7 @@ This document lists the technologies MMSS uses, why each was chosen, and the lic
 | Package manager | uv | Fast installs and a committed `uv.lock`. Already anticipated by the repo `.gitignore`. |
 | Lint and format | Ruff (lint + format) | One tool for both. |
 | Type checking | mypy (strict on `schemas`, `events`, `orchestration`, `agents`) | Strictness where contracts live. |
-| Tests | pytest, Hypothesis, pytest-cov, httpx (`TestClient`) | Hypothesis drives the property-based tests in [TESTING_STRATEGY.md](TESTING_STRATEGY.md). |
+| Tests | pytest, Hypothesis, pytest-cov, httpx (`TestClient`) | Hypothesis drives the property-based tests in [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md). |
 
 ### 3.2 Why FastAPI + Pydantic
 
@@ -92,7 +92,7 @@ The worker is a separate process, so pushing updates would need a message channe
 - One `LLMClient` interface with two implementations:
   - `OpenAICompatibleClient`: uses the `openai` SDK with `LLM_BASE_URL`, so it works with OpenAI, Azure OpenAI-compatible gateways, and local servers such as Ollama, vLLM, or LM Studio that expose the same API.
   - `StubClient`: returns canned, schema-valid responses for tests and offline demos.
-- Requests use structured output (`response_format` with a JSON schema) when the server supports it, and JSON mode otherwise. Every response is validated with Pydantic and the grounding validator ([AGENTS.md](AGENTS.md), section 3).
+- Requests use structured output (`response_format` with a JSON schema) when the server supports it, and JSON mode otherwise. Every response is validated with Pydantic and the grounding validator ([AGENTS.md](../../AGENTS.md), section 3).
 - Temperature 0. Timeout 20 seconds. One retry with the validation error included. Then template fallback.
 
 ## 4. Frontend details
@@ -169,7 +169,7 @@ The blueprint proposes a YOLO-family detector. The common way to use one is the 
 
 - psycopg 3 is LGPL-3.0. Using it as an unmodified, dynamically imported library is compatible with distributing MMSS under MIT.
 - COCO-pretrained weights are trained on the COCO dataset, whose images carry various Flickr licenses. This is standard practice for pretrained detectors, but it is worth one sentence in the README.
-- Sample videos have their own licenses. See [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md), section 6.
+- Sample videos have their own licenses. See [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), section 6.
 
 ## 7. Version policy
 

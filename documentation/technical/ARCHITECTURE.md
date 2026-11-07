@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [AGENTS.md](AGENTS.md) |
+| Related | [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md) |
 
 ---
 
@@ -154,7 +154,7 @@ Definitions:
 
 ## 7. Agent workflow (orchestrator)
 
-The orchestrator is deterministic Python, not an LLM. Details of each agent are in [AGENTS.md](AGENTS.md).
+The orchestrator is deterministic Python, not an LLM. Details of each agent are in [AGENTS.md](../../AGENTS.md).
 
 ```mermaid
 sequenceDiagram

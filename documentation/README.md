@@ -1,21 +1,49 @@
 # MMSS Documentation
 
+## Folder layout
+
+```text
+documentation/
+  product/     what we are building and why
+  technical/   how it is built
+  quality/     safety, privacy, and testing
+  plans/       who builds what, and when
+```
+
+The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
+
+### product/
+
 | Document | Contents |
 | --- | --- |
-| [mmss_project_blueprint.md](mmss_project_blueprint.md) | Original concept and hackathon plan (input to everything below) |
-| [PRD.md](PRD.md) | Goals, users, journeys, functional and non-functional requirements, scope, risks |
-| [TECH_STACK.md](TECH_STACK.md) | Technologies, rationale, licensing decisions, configuration |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, pipeline, state machines, jobs, storage, frontend, security |
-| [DATA_CONTRACTS.md](DATA_CONTRACTS.md) | Schemas, enums, invariants |
-| [API.md](API.md) | REST endpoints, errors, polling |
-| [AGENTS.md](AGENTS.md) | Runtime agents, orchestrator, LLM guardrails, priority policy |
-| [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) | Prohibited capabilities, language rules, data handling |
-| [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test levels, property tests, scenario tests |
-| [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) | Demo footage, configuration, expected outcomes, walkthrough |
-| [ROADMAP.md](ROADMAP.md) | Phases, milestones, cut list |
-| [IMPLEMENTATION_PLAN_BACKEND.md](IMPLEMENTATION_PLAN_BACKEND.md) | Plan A (backend owner): ownership map, push rules, milestones, tasks B1 to B15 |
-| [IMPLEMENTATION_PLAN_FRONTEND.md](IMPLEMENTATION_PLAN_FRONTEND.md) | Plan B (frontend owner): ownership map, push rules, milestones, tasks F1 to F12 |
+| [mmss_project_blueprint.md](product/mmss_project_blueprint.md) | Original concept and hackathon plan (input to everything else) |
+| [PRD.md](product/PRD.md) | Goals, users, journeys, functional and non-functional requirements, scope, risks |
+| [ROADMAP.md](product/ROADMAP.md) | Phases, milestones, cut list |
+| [DEMO_SCENARIOS.md](product/DEMO_SCENARIOS.md) | Demo footage, configuration, expected outcomes, walkthrough |
 
+### technical/
+
+| Document | Contents |
+| --- | --- |
+| [ARCHITECTURE.md](technical/ARCHITECTURE.md) | Components, pipeline, state machines, jobs, storage, frontend, security |
+| [TECH_STACK.md](technical/TECH_STACK.md) | Technologies, rationale, licensing decisions, configuration |
+| [DATA_CONTRACTS.md](technical/DATA_CONTRACTS.md) | Schemas, enums, invariants |
+| [API.md](technical/API.md) | REST endpoints, errors, polling |
+| [AGENTS.md](../AGENTS.md) (repo root) | Runtime agents, orchestrator, LLM guardrails, priority policy |
+
+### quality/
+
+| Document | Contents |
+| --- | --- |
+| [SAFETY_AND_PRIVACY.md](quality/SAFETY_AND_PRIVACY.md) | Prohibited capabilities, language rules, data handling |
+| [TESTING_STRATEGY.md](quality/TESTING_STRATEGY.md) | Test levels, property tests, scenario tests |
+
+### plans/
+
+| Document | Contents |
+| --- | --- |
+| [IMPLEMENTATION_PLAN_BACKEND.md](plans/IMPLEMENTATION_PLAN_BACKEND.md) | Plan A (backend owner): ownership map, push rules, milestones, tasks B1 to B15 |
+| [IMPLEMENTATION_PLAN_FRONTEND.md](plans/IMPLEMENTATION_PLAN_FRONTEND.md) | Plan B (frontend owner): ownership map, push rules, milestones, tasks F1 to F12 |
 ## `.kiro` folder
 
 | Path | Contents |
@@ -29,7 +57,7 @@
 
 | ID | Decision | Reason |
 | --- | --- | --- |
-| D-1 | Use RF-DETR + supervision + ByteTrack (`trackers`) instead of Ultralytics YOLO. | Ultralytics YOLO is AGPL-3.0; the repo is MIT. See [TECH_STACK.md](TECH_STACK.md) section 6. |
+| D-1 | Use RF-DETR + supervision + ByteTrack (`trackers`) instead of Ultralytics YOLO. | Ultralytics YOLO is AGPL-3.0; the repo is MIT. See [TECH_STACK.md](technical/TECH_STACK.md) section 6. |
 | D-2 | LLM access through a provider-agnostic adapter, defaulting to an OpenAI-compatible API, plus a stub. | Works with hosted and local models; keeps tests and the demo offline-capable. |
 | D-3 | Each agent has a deterministic core; the LLM only writes validated narrative text. Priority is policy-based. | Repeatability, no invented evidence, demo works with the LLM off. |
 | D-4 | Vision Analysis Agent is deterministic (data quality checks) in the MVP. | Blueprint requires the vision pipeline to work without an LLM. |

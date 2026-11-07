@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) section 6, [PRD.md](PRD.md), [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) section 6 |
+| Related | [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md) section 6, [PRD.md](PRD.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 6 |
 
 ---
 

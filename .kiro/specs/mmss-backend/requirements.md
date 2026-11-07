@@ -2,9 +2,9 @@
 
 ## Introduction
 
-This spec covers the MMSS backend: the FastAPI API, the worker, the video pipeline, events, incidents, runtime agents, reports, and human review. It starts from the existing template in `backend/` with the hybrid layout described in `documentation/IMPLEMENTATION_PLAN_BACKEND.md`.
+This spec covers the MMSS backend: the FastAPI API, the worker, the video pipeline, events, incidents, runtime agents, reports, and human review. It starts from the existing template in `backend/` with the hybrid layout described in `documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md`.
 
-Source of truth for scope: #[[file:documentation/PRD.md]]. Requirement IDs in brackets (for example [FR-SES-1]) refer to the PRD. Contracts: #[[file:documentation/DATA_CONTRACTS.md]]. Endpoints: #[[file:documentation/API.md]].
+Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement IDs in brackets (for example [FR-SES-1]) refer to the PRD. Contracts: #[[file:documentation/technical/DATA_CONTRACTS.md]]. Endpoints: #[[file:documentation/technical/API.md]].
 
 ## Requirements
 

@@ -7,7 +7,7 @@
 | Last updated | 2026-11-07 |
 | Kiro spec | `.kiro/specs/mmss-frontend/` |
 | Partner plan | [IMPLEMENTATION_PLAN_BACKEND.md](IMPLEMENTATION_PLAN_BACKEND.md) |
-| Related | [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md) section 10, [API.md](API.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) |
+| Related | [PRD.md](../product/PRD.md), [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10, [API.md](../technical/API.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md) |
 
 This plan covers everything under `frontend/`, all frontend bugs and additions, the root README, the Kiro write-up, and the demo video.
 
@@ -21,7 +21,7 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | --- | --- | --- |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend | Never edits |
 | `.kiro/specs/mmss-frontend/`, `.kiro/hooks/frontend-checks.json` | Frontend | |
-| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/DEMO_SCENARIOS.md` | Frontend | Sends notes |
+| Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend | Sends notes |
 | Demo video and Devpost write-up | Frontend | Reviews |
 | `backend/**` | Backend | Never edits |
 | `contracts/openapi.json` (generated) | Backend | Reads only |
@@ -151,9 +151,9 @@ frontend/
 
 - **Objective:** the workspace layout with upload and playback.
 - **Guidance:**
-  - `/simulations/[sessionId]` with the layout in [ARCHITECTURE.md](ARCHITECTURE.md) section 10.2.
+  - `/simulations/[sessionId]` with the layout in [ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10.2.
   - Upload with a progress bar and a clear message for each problem type (`video-too-large`, `video-unsupported-type`, `video-invalid`, `video-too-long`, `video-already-uploaded`).
-  - Show "Videos are stored locally on this machine in the MMSS data volume and are never uploaded elsewhere." Also show the LLM-sharing note from [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) section 5.4.
+  - Show "Videos are stored locally on this machine in the MMSS data volume and are never uploaded elsewhere." Also show the LLM-sharing note from [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 5.4.
   - Metadata panel. `VideoPlayer` uses `/api/sessions/{id}/video` with play, pause, and seek.
 - **Tests:** upload error states; metadata rendering.
 - **Demo:** upload the demo clip and seek through it.
@@ -189,7 +189,7 @@ frontend/
 - **Objective:** boxes and track IDs synchronized with playback.
 - **Guidance:**
   - `DetectionOverlay` canvas over the player. Load detection windows (60 s or less) around the playhead and prefetch the next one.
-  - Binary-search frame lookup with the stale cutoff of `1.5 / sampling_fps` ([ARCHITECTURE.md](ARCHITECTURE.md) section 10.3).
+  - Binary-search frame lookup with the stale cutoff of `1.5 / sampling_fps` ([ARCHITECTURE.md](../technical/ARCHITECTURE.md) section 10.3).
   - `requestVideoFrameCallback` with a `requestAnimationFrame` fallback.
   - Draw the zone polygon. Overlay can be toggled.
   - Labels say "#17", never words such as "suspect".
@@ -252,8 +252,8 @@ frontend/
 - **Objective:** ready to submit.
 - **Guidance:**
   - Empty, loading, and error states on every screen. Keyboard focus. Check WCAG AA text contrast.
-  - Playwright end-to-end test of the [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) walkthrough with `LLM_ENABLED=false`.
-  - Root `README.md`: overview, setup, testing, data storage and deletion, limitations ([SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) section 8), model and video licenses.
+  - Playwright end-to-end test of the [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md) walkthrough with `LLM_ENABLED=false`.
+  - Root `README.md`: overview, setup, testing, data storage and deletion, limitations ([SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) section 8), model and video licenses.
   - `documentation/KIRO_WRITEUP.md`: specs, steering, and hooks actually used, with examples from both people.
   - Update the walkthrough in DEMO_SCENARIOS. Record the 3-minute video by Dec 2. Submit on Devpost by Dec 3.
 - **Tests:** the Playwright test passes 10 times in a row.

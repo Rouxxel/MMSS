@@ -2,9 +2,9 @@
 
 ## Introduction
 
-This spec covers the MMSS web UI: the dashboard, the simulation workspace, the Incident Center, the investigation view, and human review controls. It is built with Next.js against the API contract in `contracts/openapi.json`. The plan is `documentation/IMPLEMENTATION_PLAN_FRONTEND.md`.
+This spec covers the MMSS web UI: the dashboard, the simulation workspace, the Incident Center, the investigation view, and human review controls. It is built with Next.js against the API contract in `contracts/openapi.json`. The plan is `documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md`.
 
-Source of truth for scope: #[[file:documentation/PRD.md]]. Requirement IDs in brackets refer to the PRD. UI architecture: #[[file:documentation/ARCHITECTURE.md]] section 10. Safety rules for UI copy: #[[file:documentation/SAFETY_AND_PRIVACY.md]].
+Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement IDs in brackets refer to the PRD. UI architecture: #[[file:documentation/technical/ARCHITECTURE.md]] section 10. Safety rules for UI copy: #[[file:documentation/quality/SAFETY_AND_PRIVACY.md]].
 
 ## Requirements
 

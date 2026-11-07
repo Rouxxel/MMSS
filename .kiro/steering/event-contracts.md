@@ -5,7 +5,7 @@ fileMatchPattern: "{backend/src/models/**,contracts/**,frontend/lib/api/**}"
 
 # MMSS event and contract conventions
 
-Full detail: #[[file:documentation/DATA_CONTRACTS.md]]
+Full detail: #[[file:documentation/technical/DATA_CONTRACTS.md]]
 
 This file loads when you work on `backend/src/models/**`, `contracts/**`, or `frontend/lib/api/**`. If your Kiro version does not support brace patterns, change `fileMatchPattern` to `backend/src/models/**`.
 
@@ -53,7 +53,7 @@ The full list is in DATA_CONTRACTS section 2.
 
 ## Contract change protocol
 
-1. Pydantic models in `backend/src/models/` are the source of truth. `documentation/DATA_CONTRACTS.md` describes them.
+1. Pydantic models in `backend/src/models/` are the source of truth. `documentation/technical/DATA_CONTRACTS.md` describes them.
 2. Every top-level contract has `schema_version`. Additive optional fields keep `1.x`. Removing or renaming a field, or changing its meaning, is `2.0`.
 3. After the M0 freeze (Nov 9), changes are additive only unless both team members agree.
 4. Every model change regenerates `contracts/openapi.json` (`python scripts/export_openapi.py` from `backend/`) in the same commit.

@@ -5,7 +5,7 @@
 | Document version | 0.1 (draft) |
 | Last updated | 2026-11-07 |
 | Deadline | 2026-12-04, 2:00 PM Pacific Time (Devpost submission) |
-| Related | [PRD.md](PRD.md), [TESTING_STRATEGY.md](TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) |
+| Related | [PRD.md](PRD.md), [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md), [DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) |
 
 The phases follow the blueprint. Two changes: the riskiest technical unknowns (CPU detection speed and LLM structured output) are tested in Phase 1 instead of later, and a thin end-to-end path is built before any screen is polished.
 
@@ -20,12 +20,12 @@ The phases follow the blueprint. Two changes: the riskiest technical unknowns (C
 | **Spike A: detection speed** | Run RF-DETR Nano and Small on CPU on a 1080p clip inside Docker on the demo laptop. Measure frames per second at inference widths 640 and 960. Decide default model, `INFERENCE_MAX_WIDTH`, and `DEFAULT_SAMPLING_FPS`. Confirm the checkpoint license. |
 | **Spike B: tracking** | ByteTrack (`trackers`) on Spike A detections. Check ID stability on a walk-through clip. |
 | **Spike C: LLM** | Call the chosen OpenAI-compatible model with a JSON schema. Confirm structured output support, latency, and cost. |
-| Pydantic contracts for Session, Video, Zone, Run, Event | From [DATA_CONTRACTS.md](DATA_CONTRACTS.md). |
+| Pydantic contracts for Session, Video, Zone, Run, Event | From [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md). |
 | FastAPI app, Postgres, Alembic, session CRUD | |
 | Next.js shell with navigation and dark theme | |
 | Record first demo footage | Needed by Phase 2. |
 
-**Milestone:** `docker compose up` starts all services. A user can create and list sessions. Spike results are written into [TECH_STACK.md](TECH_STACK.md) and NFR-1 is confirmed or adjusted.
+**Milestone:** `docker compose up` starts all services. A user can create and list sessions. Spike results are written into [TECH_STACK.md](../technical/TECH_STACK.md) and NFR-1 is confirmed or adjusted.
 
 ## Phase 2: Video processing (Nov 12 to Nov 17)
 
