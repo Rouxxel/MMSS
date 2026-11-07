@@ -175,3 +175,14 @@ Keep the output stable (sorted keys, trailing newline) so diffs show only real c
 - The template returns plain `HTTPException`. Use `MmssError`.
 - `response_model` filters output. Return the model, not a dict with extra fields.
 - Do not return `str(exc)` from the catch-all handler.
+
+## v0.2 additions
+
+- **Image endpoints** (`frames`, `preview-frame`, `live/frame`) only return bytes that came from a `RedactedFrame` or from a file the redactor wrote. Call `require_redacted` where bytes are produced.
+- **Access dependency:** one `require_session` dependency validates the signed cookie when `MMSS_ACCESS_TOKEN` is set. Add it to every router except `health` and `auth`. Verify the cookie with `hmac.compare_digest`.
+- **Live gate dependency:** one `require_live_enabled` dependency returns `live-disabled` when `LIVE_ENABLED`, the token, or the secret key is missing. Use it on `sources` and `live` routers.
+- **New error types** (see API.md section 3): `auth-required`, `live-disabled`, `live-active`, `live-not-active`, `source-authorization-required`, `source-unreachable`, `source-in-use`, `detector-unavailable`, `redaction-unavailable`.
+- **Never return** stream URLs with credentials, cookie values, tokens, or webhook URLs. `/api/system` returns flags only.
+- **`/live/frame`** sets `Cache-Control: no-store` and the headers `X-Frame-Number`, `X-Captured-At`, `X-Video-Timestamp`. It is a plain `def` route that reads from an in-memory cache owned by the worker or a small shared store; do not decode video in the API process.
+- **Rate limits:** login 10/m, live frame and status 600/m, alerts 600/m.
+- **Config:** add `sources`, `live`, `alerts`, `auth`, `detectors` resources to `config_file.json` with the same route shape as other resources.

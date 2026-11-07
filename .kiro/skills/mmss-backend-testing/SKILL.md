@@ -146,3 +146,35 @@ def test_pure_packages_have_no_llm_or_io_imports(pkg):
 - Sharing one session between the API and worker code paths in a test that checks locking.
 - Asserting exact float timestamps. Round or use `pytest.approx`.
 - Letting a slow test creep into the default run and make the save hook annoying. Keep the default run under about 30 seconds.
+
+## v0.2 additions
+
+### New doubles
+
+| Double | Use |
+| --- | --- |
+| `FakeRedactor` | Scripted face and plate boxes per frame; applies the real pixelation; can be scripted to raise |
+| Multi-group `FakeDetector` | Script entries with `object_group`, `class_name`, `confidence`, box |
+| `FakeLiveSource` | Scripted frames, gaps, disconnects, under a fake clock |
+| `StubVisionClient` | Scripted verdicts, invalid JSON, prohibited terms, timeouts |
+| Local webhook receiver | Records requests (a tiny HTTP server fixture) |
+
+### Tests to add
+
+- Redaction: pixel checks, hold frames, plate fallback, fail-closed, constructor scan (`RedactedFrame(` only inside `src/redaction/`), leak check on files and API responses.
+- Type enforcement: frame store, evidence writer, vision client reject raw arrays.
+- Detector bank: availability, schedules, NMS merge, registry validation.
+- Confirmation and association properties P-16 and P-17. Policy totality P-18. Live backlog P-19. Alert templates P-20.
+- Scenarios S-11 to S-23.
+- Sources: no authorization gives 422, no credentials in responses, stored value is encrypted.
+- Auth: 401 without cookie when the token is set, login rate limit, `live-disabled` without token and key.
+- Retention: only old live data is deleted.
+- Import boundaries now include `perception/` and alert templates (no `openai`, `httpx`, `requests`, `cv2`, `sqlalchemy`).
+
+### Fixtures for faces
+
+Do not commit images of real people. Use scripted boxes with `FakeRedactor` for unit tests. For the real-model recall test (`slow`), download a small licensed or consented image set at test time into a temp folder and skip when it is absent.
+
+### Time
+
+Use a fake clock for live tests and the retention sweep. Never `sleep` for seconds in the default run.

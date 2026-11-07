@@ -112,3 +112,62 @@ Acknowledge, Dismiss (reason select plus optional note), Annotate (note required
 - MSW in tests for API-dependent components.
 - Playwright `e2e/demo-walkthrough.spec.ts` against the full Compose stack with `LLM_ENABLED=false`.
 - The `frontend-checks` hook runs `npm run lint` and `npm run typecheck` on save.
+
+
+## Design additions in version 0.2
+
+References: #[[file:documentation/technical/DETECTION_PIPELINE.md]], #[[file:documentation/technical/LIVE_SOURCES.md]], #[[file:documentation/quality/PRIVACY_REDACTION.md]].
+
+### New routes and components
+
+```text
+app/alerts/page.tsx        Alerts list
+app/sources/page.tsx       Camera sources
+app/login/page.tsx         Access token gate (only when required)
+features/alerts/           AlertBanner (mounted in app/layout.tsx), AlertList, AckDialog, useAlerts, useSound
+features/classes/          ClassLegend, label table, candidate details
+features/verification/     VerificationCard
+features/sources/          SourceForm (authorization checkbox), SourceList, TestPreview
+features/live/             LiveImage, LiveControls, LiveStatus, LiveNotices
+lib/api/auth.ts            useAuth, 401 handling
+```
+
+### Polling additions
+
+| Query | Interval | Stops when |
+| --- | --- | --- |
+| `/alerts?status=active` (global, in layout) | 2 s | Never while the tab is visible |
+| `/sessions/{id}/live/frame` | sampling interval | Run not active or tab hidden |
+| `/sessions/{id}/live/status` | 1 s | Run not active |
+| `/sources` | 5 s on the Sources page | Page closed |
+
+### Live view
+
+Live mode does not use the canvas overlay. The server draws boxes, labels, and zones on the redacted frame. The client shows the image from `/live/frame` and updates it on each poll. Use an `<img>` with a cache-busting query parameter or object URLs from fetched blobs. Revoke object URLs to avoid leaks. Show frame age from the `X-Captured-At` header.
+
+### Alert banner
+
+- Mounted once in the root layout so it shows on every route.
+- Shows the level text ("Urgent" or "Notice") and the message exactly as returned.
+- `role="status"` with `aria-live="polite"` for notices and `aria-live="assertive"` for urgent alerts. Do not re-announce on each poll; announce when a new alert ID appears.
+- Sound: off until the operator presses "Enable sound" (browsers block autoplay). Remember the choice in `localStorage`. Use a short bundled audio file, no remote assets.
+- Acknowledge opens a dialog for reviewer name and optional note.
+
+### Candidate display
+
+- Group labels come from one file (`features/classes/labels.ts`): "Possible firearm-like object", "Possible bladed object", "Possible blunt object", "Flame-like region", "Smoke-like region", "Hazard label: <class>".
+- Each class has a color and a text label. Toggles live in component state.
+- Candidate rows show detector, confidence, confirming frames, "attached to: <host>", and "overlaps the box of track #N".
+
+### Sources and login
+
+- The source form disables Create until the authorization checkbox is ticked. The URL input is `type="password"`.
+- Never render a full URL. Show `url_masked` and `has_credentials`.
+- On 401 from any request, clear client state and redirect to `/login`.
+- The login page posts the token once and relies on the HTTP-only cookie. Do not store the token in `localStorage`.
+
+### Tests added
+
+- Banner persists across routes. Acknowledgment shows a Human decision and leaves the incident status alone.
+- Legend toggles, unavailable detector state, label table, copy lint including the new prohibited terms.
+- Source form authorization rule, masked URLs, 401 redirect, hidden-tab polling pause, live frame error states.

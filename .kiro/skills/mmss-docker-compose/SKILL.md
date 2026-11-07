@@ -121,3 +121,14 @@ docker compose down -v                        stop and delete data (videos, data
 - Healthcheck passing while the worker is dead. `/api/health` reports `worker_heartbeat_age_seconds`; the Overview page should surface a stale value.
 - Forgetting `127.0.0.1:` in `ports`, which exposes the unauthenticated API to the network.
 - Mounting the project directory into the container for development and leaking `.env` or videos into the image build context.
+
+## v0.2 additions
+
+- **Worker** needs the face model and detector weights in the image (`scripts/download_weights.py`, SHA-256 checked). Add the model directory (for example `/models`) to the image and set `FACE_MODEL_PATH`.
+- **Environment:** the new variables are in TECH_STACK section 5.2. `.env.example` lists them with safe defaults: `LIVE_ENABLED=false`, `VLM_ENABLED=false`, empty `ALERT_WEBHOOK_URL`, empty `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY`, `RETENTION_DAYS=7`. Never commit real values.
+- **Live profile:** services `rtsp-sim` (MediaMTX) and `rtsp-feed` (FFmpeg looping a clip into it) behind `profiles: ["dev"]`, started with `docker compose --profile dev up`. Pin image tags. Publish ports on `127.0.0.1` only.
+- **Camera access from containers:** the worker must reach the camera network. On Docker Desktop for Windows or macOS, containers reach LAN IPs through the host network stack, but multicast discovery does not work (and we do not use discovery). If the camera is not reachable, test with the host's IP and check the firewall.
+- **Webhook and models:** outbound calls leave the worker container. No new published ports are needed.
+- **Resources:** several detectors plus redaction need more CPU and RAM. Set `deploy.resources.limits` only after measuring. Document the minimum machine in the README.
+- **Health:** `/api/health` also reports `live_enabled`, `redaction` readiness (face model loaded), and worker heartbeat age.
+- **Offline check:** with `VLM_ENABLED=false`, `LLM_ENABLED=false`, and no webhook, run with the network disabled and confirm nothing fails.

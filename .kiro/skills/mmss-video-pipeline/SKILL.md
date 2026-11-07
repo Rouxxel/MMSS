@@ -97,13 +97,16 @@ while True:
 Per sampled frame, in this order:
 
 1. Check `cancel_requested`. If set, stop cleanly.
-2. Save the frame JPEG (max width 1280, quality 80).
-3. Downscale for inference. Keep the scale factor.
-4. Detect, filter by confidence, scale boxes back to source pixels.
-5. Track. Persist detections in one batch.
-6. Update lifecycle and zone state machines. Emit and persist events. Evaluate incident rules.
-7. Every 10 frames, update progress and commit.
+2. Run the `general` detector on the raw frame in memory (boxes only).
+3. Redact: blur faces and plates to get a `RedactedFrame`. On failure drop the frame and count it. See `mmss-redaction-privacy`.
+4. Save the frame JPEG from the redacted frame (max width 1280, quality 80). In live mode do not save continuous frames.
+5. Downscale the redacted frame for the other adapters. Keep the scale factor.
+6. Run the other adapters on their schedules, merge, filter by confidence, scale boxes back to source pixels.
+7. Track per group. Persist detections in one batch.
+8. Update lifecycle and zone state machines, confirm candidates, associate, emit and persist events, evaluate incident rules, enqueue `verify_incident` for new incidents.
+9. Every 10 frames, update progress and commit.
 
+Live mode uses the same steps. Frames come from the live reader (latest frame at each tick), time is monotonic seconds since the run started plus `captured_at`, and the pre-roll buffer keeps redacted frames in memory. See `mmss-live-sources-alerts`.
 Errors:
 
 - Catch per-frame exceptions, log with `run_id` and `frame_number`, increment `frames_failed`, and continue.

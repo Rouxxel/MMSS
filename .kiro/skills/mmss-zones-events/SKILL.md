@@ -99,17 +99,41 @@ Recommended rule:
 - Titles come from fixed templates per rule. Never from an LLM.
 - Entry with `alert_on_entry` off never opens an incident (OQ-4). The entry and exit events are still recorded.
 
-## Priority policy (`policy-v1`)
+## Priority policy (`policy-v2`)
+
+The pure function lives in `src/incidents/policy.py`. The full table (P-1 to P-11) is in `documentation/technical/DETECTION_PIPELINE.md` section 8.1.
 
 ```python
-def priority_for(rule_id: str, measured: float | None, threshold: float | None) -> tuple[str, str]:
+def priority_for(rule_id: str, *, measured: float | None = None, threshold: float | None = None,
+                 verdict: str = "unavailable", detector_confidence: float = 0.0,
+                 label_class: str | None = None) -> tuple[str, str]:
     if rule_id == "prolonged_presence":
         return ("high", "P-1") if measured >= 2 * threshold else ("medium", "P-2")
-    return ("low", "P-3")
+    if rule_id == "restricted_entry":
+        return ("low", "P-3")
+    if rule_id == "weapon_candidate":
+        if verdict == "confirmed" and detector_confidence >= 0.5:
+            return ("high", "P-4")
+        return ("low", "P-6") if verdict == "not_confirmed" else ("medium", "P-5")
+    if rule_id == "fire_or_smoke":
+        return ("high", "P-7") if verdict == "confirmed" else ("medium", "P-8")
+    if rule_id == "hazard_label":
+        return ("medium", "P-9") if label_class in {"radioactive", "biohazard", "explosive", "toxic"} else ("low", "P-10")
+    return ("low", "P-11")      # animal_presence
 ```
 
-Boundary: exactly `2 x threshold` is `high`. Evidence quality never changes it.
+- The same function gives the provisional priority when an incident opens and the final priority in the Risk agent.
+- Boundary: exactly `2 x threshold` is `high`. Evidence quality never changes priority.
+- A verdict can move a candidate between the tiers above. It never dismisses an incident and never lowers a priority below `low` (INV-19).
+- Property P-18: the function is total (every rule and verdict combination returns a priority).
 
+## Candidate events (v0.2)
+
+- Candidate events come from `perception/confirmation.py`: `candidate_detected` when a candidate has `k` hits in `m` frames, `candidate_cleared` after `clear_after_seconds` without a hit or when the run ends.
+- Event type order for ties at the same timestamp: `track_started`, `candidate_detected`, `zone_entry`, `zone_dwell_threshold_exceeded`, `zone_exit`, `candidate_cleared`, `track_ended`.
+- Candidate rules (`weapon_candidate`, `fire_or_smoke`, `hazard_label`, `animal_presence`) open on `candidate_detected` and close on `candidate_cleared` or the end of the run. Dedup key: `(run_id, rule_id, subject_key, start_event_id)` where `subject_key` is the zone ID for zone rules and `object_group + track_id` (or the static key) for candidate rules.
+- Candidate events go through the same hold-back emitter, so `sequence` order stays equal to sort-key order.
+- Zones apply to the groups listed in the zone rules (default `["person"]`).
 ## Tests that matter
 
 | Test | Invariant |

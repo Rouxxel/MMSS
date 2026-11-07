@@ -20,14 +20,14 @@ Two people, one `main` branch, no pull requests. Strict file ownership replaces 
 | Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend |
 | `.kiro/hooks/safety-language-check.json`, `.kiro/skills/mmss-safety-review`, this skill | Shared (tell the other person before editing) |
 
-Skill ownership: backend skills are `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend skills are `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing`.
+Skill ownership: backend skills are `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-specialist-detection`, `mmss-redaction-privacy`, `mmss-live-sources-alerts`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend skills are `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-live-alerts-ui`, `mmss-frontend-testing`. Shared: `mmss-safety-review`, `mmss-team-workflow`. The model track (`ml/**`) owner is set by PRD OQ-7; until confirmed it is Backend.
 
 Rule: never edit a file you do not own. If you need a change, message the owner with the file, the exact change, and why.
 
 ## Starting a task
 
 1. `git pull --rebase`.
-2. Open your `tasks.md` and find the next unchecked task. Read its entry in your plan file (guidance, tests, demo, needs).
+2. Open your plan file and find the next unchecked subtask (`B<phase>.<n>` or `F<phase>.<n>`). Read the phase header (goal, demo) and the skills listed for the phase.
 3. If the task needs the other side (a real endpoint, a contract field, a Compose change), check the dependency table in the plan. If it is not ready, use mocks (frontend) or fixtures (backend) and move on.
 4. Activate the matching skill so the details are in context.
 
@@ -36,13 +36,13 @@ Rule: never edit a file you do not own. If you need a change, message the owner 
 1. Tests for the task pass. Lint and type checks pass (`pylint` and `pytest` on the backend; ESLint, `tsc --noEmit`, `vitest --run` on the frontend).
 2. The task's demo step works.
 3. Contract changed? See the protocol below.
-4. Check the task off in your `tasks.md`.
+4. Tick the subtask `[x]` in your plan file in the same commit. When every subtask of a phase is ticked and the phase demo works, tick the phase in the progress table and in your spec `tasks.md`.
 5. `git pull --rebase`, then push to `main`.
 6. Send a short message if the other person can now use something (for example "B5 is on main, upload and streaming are real").
 
 ## Commits
 
-- Small. One task step each. Prefix with the task ID: `B5: stream uploads to disk with size cap`, `F4: show upload errors by problem type`.
+- Small. One subtask each. Prefix with the subtask ID: `B1.4: stream uploads to disk with size cap`, `F2.2: show upload errors by problem type`.
 - Stage specific files: `git add path/to/file`. Avoid `git add .`.
 - Never commit `.env`, API keys, model weights, or videos (unless the license allows redistribution and the size is reasonable).
 - Do not rewrite history on `main`. No force pushes.
@@ -109,3 +109,12 @@ Keep the notes in your own words and send them to the frontend owner, who writes
 - Marking a task done when only the happy path works.
 - Letting mocks drift from the real API. Re-check the contract at each milestone.
 - Leaving hook failures unread. They are cheap early warnings.
+
+## v0.2 additions
+
+- **Gates:** G1 (Nov 23) core demo 10 identical runs. G2 (Nov 29) per-class and live go/no-go. G3 (Nov 30) freeze. Do not start phase 5 before G1 passes.
+- **Decisions to record in chat and in `documentation/README.md`:** OD-1 (detector family and repository license), PRD OQ-7 (model track owner), which camera is used for the live demo.
+- **Safety-sensitive changes** (redaction, verification, alerts, sources, prompts, labels) need a `mmss-safety-review` pass before pushing, and a heads-up to the other person.
+- **Cameras:** only cameras the team owns or is authorized to use. Tell the other person which camera you will test on.
+- **Footage:** record together. Everyone visible agrees. Inert props only. Nothing alarming in public.
+- **Spec gaps:** close them in `documentation/README.md` (tick the Closed column) when the failing test passes.

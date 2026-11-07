@@ -144,3 +144,50 @@ Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement I
 1. EVERY screen SHALL have empty, loading, and error states.
 2. A Playwright test SHALL complete the DEMO_SCENARIOS walkthrough with `LLM_ENABLED=false`, passing 10 times in a row.
 3. THE root README SHALL document setup, testing, data storage and deletion, limitations, and licenses.
+
+
+## Requirements added in version 0.2
+
+New requirements follow the PRD sections 7.11 to 7.14.
+
+### Requirement 13: Candidate classes
+
+**User story:** As an operator, I want each detected class labeled clearly with its confidence, so that I understand what the system saw and how sure it is.
+
+#### Acceptance criteria
+
+1. THE UI SHALL show a class legend with a toggle and a text label for each group: people, animals, vehicles, firearm-like candidates, bladed candidates, blunt candidates, fire-like regions, smoke-like regions, hazard labels. [FR-CLS-1 to FR-CLS-4]
+2. THE UI SHALL name weapon-like groups "Possible firearm-like object", "Possible bladed object", and "Possible blunt object", never "weapon detected" about a person.
+3. WHEN a candidate has `attached_to` THE UI SHALL show "attached to: <host>". WHEN it has `overlaps_track_id` THE UI SHALL show "overlaps the box of track #N". [FR-CLS-5, FR-CLS-8]
+4. THE UI SHALL show a detector as unavailable when `GET /api/detectors` says so, and SHALL NOT show its classes as active. [FR-CLS-7]
+5. THE UI SHALL show a "Privacy filter on" badge on runs, the redaction counts, and a note that evidence frames have faces and plates blurred. [FR-PRV-5]
+6. THE UI SHALL NOT use color alone to distinguish classes.
+
+### Requirement 14: Verification and alerts
+
+**User story:** As an operator, I want to see the automated check and an alert on any page, and to record my decision.
+
+#### Acceptance criteria
+
+1. THE investigation view SHALL show a verification card with method, model, "Automated check: <verdict>", description, visible evidence, and alternative explanations. Detector agreement is labeled Observed. Model text is labeled AI interpretation. [FR-VER-2]
+2. THE UI SHALL show an alert banner on every page while an alert is active, with the level and the message exactly as the API returns it. [FR-ALR-2, FR-ALR-3]
+3. THE UI SHALL offer a sound toggle that starts off until the operator enables it with a click. [FR-ALR-3]
+4. THE Alerts page SHALL list alerts with filters for status and level. [FR-ALR-1]
+5. WHEN the operator acknowledges an alert THE UI SHALL send the reviewer name and optional note and show the result as a Human decision. It SHALL NOT change the incident status display. [FR-ALR-4]
+6. THE UI SHALL show the text "Review recommended" with alerts and SHALL NOT use the words threat, danger, or armed.
+7. THE Settings page SHALL show `vlm_enabled`, the model name, and whether a webhook is configured (a flag only).
+
+### Requirement 15: Live view
+
+**User story:** As an operator, I want to add a camera I am authorized to use and watch blurred live results.
+
+#### Acceptance criteria
+
+1. WHEN a token is required THE UI SHALL show a login page and redirect to it on a 401 response. [FR-LIV-8]
+2. THE Sources page SHALL require the authorization checkbox before the create button is enabled, use a password-style URL field, and show only masked URLs. [FR-LIV-1, FR-LIV-2]
+3. THE Sources page SHALL offer a connection test that shows the redacted preview. [FR-LIV-3]
+4. THE live workspace SHALL show the latest redacted annotated frame, polling at the sampling rate, and SHALL pause polling when the tab is hidden. [FR-LIV-5]
+5. THE live workspace SHALL show source health, frames per second, dropped frames, and redaction counts. [FR-LIV-6]
+6. THE UI SHALL show a notice with the authorization reminder, the retention period, and that detections are candidates. [FR-LIV-7]
+7. THE UI SHALL provide start and stop controls for the live run and show errors in place.
+8. THE UI SHALL NOT offer any way to browse, search, or discover cameras. [FR-LIV-9]

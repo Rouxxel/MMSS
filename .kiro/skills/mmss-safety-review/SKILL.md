@@ -20,17 +20,22 @@ The `safety-language-check` hook does a quick pass on save. Use this for the dee
 
 ### Capabilities (never)
 
-- [ ] No face detection, face embeddings, or identity matching.
+- [ ] No face recognition, matching, embeddings, attributes, or stored face crops. Face detection exists only inside `src/redaction/`, only to find where to blur, and landmarks are discarded.
 - [ ] No appearance-based tracker or re-identification (DeepSORT-style). Tracker is ByteTrack.
 - [ ] No age, gender, ethnicity, clothing-based identification, or similar inference.
 - [ ] No intent, guilt, or threat inference. No "threat level".
-- [ ] No weapon or threat classes in the detector filter (person only in the MVP).
-- [ ] No autonomous action: alarms, dispatch, emails, webhooks, push notifications.
-- [ ] No outbound call except the optional LLM endpoint.
+- [ ] Weapon-like outputs are candidates (`*_candidate` groups) about objects. No statement that a person is armed, dangerous, or a threat. Classes appear in the UI only when they have measured metrics.
+- [ ] No action toward third parties: emergency calls, sirens, locks, lockdowns, messages to anyone but the operator. The only outbound messages are the optional operator webhook (fixed template) and the optional model calls.
+- [ ] Outbound calls are limited to: the text LLM (structured text), the vision-language model (redacted crops, `VLM_ENABLED`), and the operator webhook (`ALERT_WEBHOOK_URL`). Each is off unless configured.
 
 ### LLM boundary
 
-- [ ] Agent contexts contain structured values only: no bytes, base64, file paths, or image URLs.
+- [ ] Text-agent contexts contain structured values only: no bytes, base64, file paths, or image URLs. Only the vision client handles pixels, and only `RedactedFrame` crops.
+- [ ] Every function that writes, serves, or sends an image calls `require_redacted`. No raw frame sits in a queue, cache, log, or temp file.
+- [ ] Redaction is fail-closed and cannot be disabled.
+- [ ] Alert messages and incident titles come from fixed templates. Priority comes from `priority_for`.
+- [ ] A verification verdict cannot dismiss or create an incident or lower a priority below `low`.
+- [ ] Sources require the authorization confirmation. No code discovers, scans, or lists cameras. Camera URLs are encrypted, masked, and never logged.
 - [ ] User-entered text (session, location, zone name) is passed as data in the user message, never in the system prompt.
 - [ ] Priority, rule results, timeline, evidence, and incident title come from code.
 - [ ] Every LLM response goes through schema validation and the grounding validator before storage.
@@ -62,7 +67,7 @@ The `safety-language-check` hook does a quick pass on save. Use this for the dee
 
 ### Dependencies and licensing
 
-- [ ] No `ultralytics` (AGPL-3.0) and no `rfdetr[plus]` models.
+- [ ] No `ultralytics` (AGPL-3.0) unless decision OD-1 chose AGPL-3.0 and the LICENSE file was changed. No `rfdetr[plus]` models.
 - [ ] No face or re-identification packages.
 - [ ] Model weights and their licenses are recorded in `backend/MODEL_LICENSES.md`.
 - [ ] Sample videos: source, license, and consent recorded in `sample-videos/README.md`. No minors, no real incidents, no unconsented people. Not committed unless the license allows redistribution.
@@ -72,13 +77,13 @@ The `safety-language-check` hook does a quick pass on save. Use this for the dee
 Run from the repo root (PowerShell). The pattern is the prohibited list; `-w` keeps whole words.
 
 ```text
-rg -n -i -w "intruder|suspect|suspicious|criminal|crime|thief|theft|burglar|trespasser|trespassing|malicious|intent|intends|intention|threat|threatening|dangerous|danger|loiter|loitering|lurking|illegal|unauthorized|guilty" backend/src frontend --glob "!**/prohibited_terms.py" --glob "!**/node_modules/**"
+rg -n -i -w "intruder|suspect|suspicious|criminal|crime|thief|theft|burglar|trespasser|trespassing|malicious|intent|intends|intention|threat|threatening|dangerous|danger|loiter|loitering|lurking|illegal|unauthorized|guilty|armed|gunman|shooter|attacker|assailant|perpetrator|terrorist" backend/src frontend --glob "!**/prohibited_terms.py" --glob "!**/node_modules/**"
 rg -n -i "risk level|severity|threat level" frontend backend/src --glob "!**/node_modules/**"
 rg -n -i "face|facial|embedding|reid|re-id|ethnic|gender|age_" backend/src
 rg -n -i "ultralytics|deepsort|face_recognition|insightface" backend/requirements*.txt
 ```
 
-`rg` may not be installed. Use the editor's search with the same patterns or `Select-String -Pattern ... -Path ... -Recurse` instead. Review each hit. A hit in a test that proves rejection, or in a sentence that negates the term, is fine.
+`rg` may not be installed. Use the editor's search with the same patterns or `Select-String -Pattern ... -Path ... -Recurse` instead. Hits for face words inside `backend/src/redaction/` are expected (blurring). Review each hit. A hit in a test that proves rejection, or in a sentence that negates the term, is fine.
 
 ## Examples
 
@@ -106,4 +111,7 @@ rg -n -i "ultralytics|deepsort|face_recognition|insightface" backend/requirement
 - [ ] Read the demo incident report and every agent card out loud once. Check tone.
 - [ ] Open the app with the network disabled and `LLM_ENABLED=false`. Nothing breaks, nothing leaves the machine.
 - [ ] Confirm consent and license notes exist for every clip shown in the video.
+- [ ] Check the recording frame by frame for unblurred faces and plates.
+- [ ] Confirm the camera in any live scene belongs to the team and everyone visible agreed.
+- [ ] Confirm the script says "possible", "candidate", and "review recommended", and never "armed", "threat", or "suspect".
 - [ ] Confirm the README lists the limitations from SAFETY_AND_PRIVACY section 8.

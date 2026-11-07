@@ -39,7 +39,7 @@ Implementations: `RFDetrDetector`, `FakeDetector`, `ByteTrackAdapter`, `Passthro
 - `model.predict(image, threshold=0.4)` returns a `supervision.Detections` for one image. Fields: `xyxy`, `confidence`, `class_id`.
 - Input must be RGB. OpenCV gives BGR, so convert: `cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)`.
 - Load the model once per process (in the adapter constructor), not per frame.
-- Keep only people. Do not hard-code the COCO class number. Look it up:
+- Keep only the classes in the class registry (person, animals, vehicles, and COCO knife and baseball bat as low-trust candidates). Do not hard-code COCO class numbers. Look them up by name, for example for people:
 
 ```python
 from rfdetr.assets.coco_classes import COCO_CLASSES   # {class_id: name}
@@ -122,3 +122,36 @@ ids = tracked.tracker_id                      # numpy array aligned with detecti
 - Using the source frame rate for the tracker while feeding sampled frames.
 - Forgetting to scale boxes back, which shifts every zone check.
 - Counting `-1` IDs as real tracks.
+
+## v0.2 additions
+
+Design: `documentation/technical/DETECTION_PIPELINE.md`. Specialist models: `mmss-specialist-detection`. Faces and plates: `mmss-redaction-privacy`.
+
+### Detector bank
+
+- `config/detector_bank.json` lists adapters: `name`, `model`, `groups`, `every_n_frames`, `thresholds`. Load it once per run and store the effective copy in the run config snapshot.
+- Adapters: `general` (person, animal, vehicle, low-trust COCO knife and bat), `weapons`, `hazards`, `signs`. All implement `Detector`.
+- An adapter without weights sets `available = False`, never raises, and is skipped. `GET /api/detectors` reports availability and the reason.
+- Detections carry `object_group`, `class_name`, `confidence`, box, and the adapter name. Validate against the class registry.
+- Merge adapters with class-wise NMS so two adapters finding the same knife give one detection.
+- Schedules: an adapter with `every_n_frames = 5` runs on sampled frames 0, 5, 10, and so on. Its last results are not reused on skipped frames (no ghost detections). Static groups use overlap across frames instead.
+
+### Order inside one frame
+
+`general` (raw frame, in memory) -> redactor (uses the vehicle boxes) -> other adapters on the `RedactedFrame` -> merge -> per-group trackers -> confirmation. The raw frame is never given to anything except `general` and the redactor.
+
+### Per-group trackers
+
+One `ByteTrack` per moving group, new per run, frame rate equal to `sampling_fps`. Static groups (`hazard_label`, `hazard_host`) are deduplicated by box overlap. Drop pending tracker IDs (`-1` or missing).
+
+### Second-opinion detector
+
+A larger variant (for example RF-DETR Medium) on a padded full-resolution crop of a redacted frame, used only by the verifier. Keep it out of the per-frame loop. Load it lazily and cache it. An optional zero-shot detector (for example OWLv2) can serve as a fallback second opinion when no trained model exists. It is too slow for the per-frame loop on a CPU. Check its model card license first.
+
+### Benchmark additions
+
+`scripts/benchmark_detector.py` reports milliseconds per frame per adapter, with and without redaction, at the chosen widths. Run the full bank with all enabled adapters. Check NFR-1 and NFR-13. Record the table in TECH_STACK.
+
+### Choosing the detector family (OD-1)
+
+Everything depends only on the `Detector` protocol. Ultralytics YOLO (AGPL-3.0) would replace the adapters, the dependency, and the repository license. Do not mix: if `ultralytics` is added without changing the license, stop and ask.

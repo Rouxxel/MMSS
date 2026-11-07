@@ -144,3 +144,14 @@ Rules:
 - Shared `QueryClient` between tests.
 - Tests that pass because MSW returned a fixture that no longer matches the contract. Fixtures are typed with generated types, so type errors surface drift.
 - Asserting on color classes instead of labels.
+
+## v0.2 additions
+
+- **Banner tests:** render the layout with a mocked active alert and navigate between two routes. The banner stays. It announces once per new alert ID. Acknowledging shows a Human decision and does not change the displayed incident status.
+- **Sound:** off by default. "Enable sound" persists the choice. No audio plays before a user click. Mock `HTMLMediaElement.prototype.play`.
+- **Sources:** Create button disabled without the authorization checkbox. The URL input is a password field. No component renders a full URL (assert on the DOM text). A `401` triggers the login redirect once.
+- **Live image:** fake timers and MSW. Object URLs are revoked (spy on `URL.revokeObjectURL`). Polling pauses when `document.visibilityState` is `hidden` (dispatch `visibilitychange`). A `409 live-not-active` shows the idle state.
+- **Legend and labels:** toggles filter rows. Unavailable detectors render disabled with a reason. Every group has a text label.
+- **Copy lint:** read the strings under `features/` and `components/` and fail on any prohibited term, including the added ones (`armed`, `gunman`, `shooter`, `attacker`, `assailant`, `perpetrator`, `terrorist`), minus an allowlist of sentences that negate them.
+- **Playwright expanded flow (optional):** with scripted detections, a candidate raises an alert, the operator opens it, reads the verification card, and acknowledges. Check the banner text equals the API message. Never use real weapons or alarming footage in tests.
+- **Live e2e:** use the `rtsp-sim` profile if available, otherwise skip with a clear message.

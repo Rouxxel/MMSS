@@ -85,7 +85,7 @@ sequenceDiagram
     O->>B: BehaviorContext
     B-->>O: AgentFinding (pattern_matched)
     O->>R: RiskContext
-    R-->>O: AgentFinding (priority via policy-v1)
+    R-->>O: AgentFinding (priority via policy-v2)
     O->>I: InvestigatorContext
     I-->>O: AgentFinding + IncidentReport
 ```
@@ -117,3 +117,92 @@ sequenceDiagram
 - `FakeDetector`, `SyntheticVideoSource`, `PassthroughTracker`, and `StubClient` make pipeline and agent tests run without a model or network.
 - Scripted scenarios S-1 to S-8 run on every merge; real-video scenarios are marked `slow`.
 - Property tests P-1 to P-14 map to the invariants (TESTING_STRATEGY section 4).
+
+
+## Design additions in version 0.2
+
+References: #[[file:documentation/technical/DETECTION_PIPELINE.md]], #[[file:documentation/quality/PRIVACY_REDACTION.md]], #[[file:documentation/technical/LIVE_SOURCES.md]].
+
+### New modules
+
+```text
+src/redaction/      RedactedFrame, Redactor, face and plate detectors, pixelation, FakeRedactor
+src/detection/      Detector protocol, detector bank, schedules, RF-DETR adapters, FakeDetector
+src/tracking/       per-group trackers, PassthroughTracker
+src/perception/     confirmation (k of m), association (host, overlap)          pure
+src/verification/   Verifier protocol, crop re-detect, VisionClient, StubVisionClient
+src/alerts/         templates (pure), dispatcher, webhook sender
+src/sources/        RtspVideoSource, reader thread, health, secrets, FakeLiveSource
+config/detector_bank.json
+ml/                 datasets manifest, train, eval, model cards
+```
+
+### Redaction boundary
+
+```text
+raw frame (memory) -> general detector (boxes only) -> Redactor.apply() -> RedactedFrame -> everything else
+```
+
+- `RedactedFrame` is constructed only by `Redactor.apply()`. Frame store, evidence writer, crop writer, API image responses, and the vision client check the type at their entry point.
+- The `general` adapter reads the raw frame once, in memory. Its vehicle boxes feed the plate fallback. Its output is numbers.
+- Failure drops the frame and increments `frames_failed` with reason `redaction`.
+- Plate model missing means `plate_mode = fallback`. Face model missing means no run starts.
+
+### Detector bank
+
+- `config/detector_bank.json` lists adapters with `name`, `model`, `groups`, `every_n_frames`, and per-class thresholds.
+- An adapter without weights loads as `available = false` and is skipped. `GET /api/detectors` reports it.
+- Results are merged with class-wise NMS. Boxes are scaled back to source pixels.
+- One tracker per moving group. Static groups are deduplicated by overlap across frames.
+
+### Perception and events
+
+```mermaid
+flowchart LR
+    D[Detections] --> T[Per-group trackers]
+    T --> C[Confirmation k of m]
+    C --> A[Association]
+    A --> E[Candidate events]
+    T --> Z[Zone state machine and lifecycle]
+    Z --> H[Hold-back emitter]
+    E --> H
+    H --> R[Incident rules]
+```
+
+The hold-back emitter assigns `sequence` at release time so that sequence order equals sort-key order (spec gap G-1). The dwell-during-exit-pending rule is part of the zone state machine (G-2).
+
+### Verification and alerts
+
+```mermaid
+flowchart TD
+    O[Incident opens] --> P0[Provisional priority policy-v2]
+    O -->|candidate rules| X[Crop re-detect verdict]
+    X --> M{VLM_ENABLED and rate limit ok}
+    M -->|yes| V[VisionClient on redacted crops]
+    M -->|no| P1[Provisional priority]
+    V --> VV[Validate and store Verification]
+    VV --> P1
+    P0 --> AL[Alert from fixed template]
+    P1 --> AL
+    AL --> W[Optional webhook]
+```
+
+- Verification runs in the `verify_incident` job. A failure stores `unavailable`.
+- `priority_for(rule, verdict, ...)` is one pure function used for the provisional and the final priority.
+- A verdict never changes an incident status, dismisses it, or creates it.
+
+### Live sources
+
+- `live_run` job holds the reader thread and the pipeline loop. `MAX_LIVE_SOURCES` limits concurrency.
+- Reader keeps only the latest frame. The pipeline takes it at each sampling tick. Old frames are skipped.
+- Pre-roll buffer holds redacted frames in memory for evidence.
+- `GET /live/frame` returns the latest redacted JPEG, annotated on request, `Cache-Control: no-store`.
+- Access gate: HTTP-only cookie set by `/api/auth/login`, enforced by a dependency when `MMSS_ACCESS_TOKEN` is set.
+- Retention sweep runs daily in the worker.
+
+### Tests added
+
+- Redaction: pixel checks, hold frames, fallback, fail-closed, type enforcement, leak check (P-15).
+- Confirmation (P-16), association (P-17), policy v2 totality (P-18), live backlog bound (P-19), alert templates (P-20).
+- Scenarios S-11 to S-23 with `FakeDetector`, `FakeRedactor`, `StubVisionClient`, `FakeLiveSource`.
+- Import boundaries extended to `perception/` and alert templates.

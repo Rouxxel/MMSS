@@ -145,3 +145,14 @@ export function seekTo(video: HTMLVideoElement, seconds: number) {
 - Drawing before `loadedmetadata`, when `videoWidth` is 0.
 - Re-creating the video element on each render, which resets playback.
 - Trusting the client-side intersection check over the backend.
+
+## v0.2 additions
+
+- **Many classes:** the overlay draws every group in the loaded frame, filtered by the legend toggles. Each box label is `Class label #id confidence`, for example `Possible bladed object 0.71`. Text is always drawn. Color is a second cue, never the only one.
+- **Label table:** take labels from `features/classes/labels.ts`. Do not build label text from raw `class_name` values.
+- **Draw order:** zone, vehicles, animals, people, hazard labels and hosts, then candidates on top.
+- **Hazard host:** when a detection has `attached_to`, draw the host box with a thin dashed outline and a short link line to the label box. The label text includes "on drum" (host class).
+- **Unavailable groups:** never draw them and show them as unavailable in the legend.
+- **Live mode:** the server draws boxes on the redacted JPEG, so the canvas overlay is not used. The zone editor works on a paused file video only. For live sessions the zone is edited before the run starts, on a redacted preview frame from `/api/sessions/{id}/preview-frame`.
+- **Performance:** many boxes per frame is fine. Do not store per-frame data in React state. Re-draw from a ref.
+- **Tests:** legend toggles filter the drawn set, label text is present for every group, host link drawn only when `attached_to` is set.

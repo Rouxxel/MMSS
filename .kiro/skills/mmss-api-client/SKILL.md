@@ -197,3 +197,16 @@ export const handlers = [
 - Reading `process.env.NEXT_PUBLIC_*` in server-only code and expecting runtime changes.
 - Polling forever because the stop condition checks a field that is undefined while loading.
 - Letting a mock drift from the real contract. When `schema.ts` changes, fixtures fail type checking. Fix them in the same commit.
+
+## v0.2 additions
+
+See also `mmss-live-alerts-ui`.
+
+- **Auth:** the API client sends requests with `credentials: "same-origin"` (the default for same-origin fetch). On a `401` / `auth-required` response, clear the query cache and route to `/login`. Do not loop on the login request itself. Never keep the access token in JavaScript state after posting it.
+- **New hooks:** `useDetectors` (`/api/detectors`), `useActiveAlerts` (poll every 2 s), `useAlerts(filters)`, `useAckAlert`, `useSources`, `useCreateSource`, `useTestSource`, `useLiveStatus` (1 s while a live run is active).
+- **Live frame:** fetch `/api/sessions/{id}/live/frame` as a blob and show it through an object URL. Revoke the old URL each time. Chain requests (wait for the response before scheduling the next) and pause when the tab is hidden.
+- **Zod:** schemas for `Source`, `Verification`, `Alert`, `Detector`, and the extended `Detection` (`object_group`, `class_name`, `attached_to`, `overlaps_track_id`) and `Event` (`class_name`, `captured_at`). Keep the `z.ZodType<Generated>` annotation so drift fails type checking. Unknown `class_name` or enum values must fail parsing.
+- **Query keys** add `alerts(filters)`, `sources`, `liveStatus(sessionId)`, `detectors`.
+- **Error messages** for the new problem types: `auth-required`, `live-disabled`, `live-active`, `live-not-active`, `source-authorization-required`, `source-unreachable`, `source-in-use`, `detector-unavailable`, `redaction-unavailable`. Show `detail`. Never show a raw URL.
+- **MSW:** add handlers for sources, alerts, live status and frame, detectors, and auth. Simulate a source going `degraded`, a new alert appearing after N seconds, and a verification moving from `unavailable` to `inconclusive`.
+- **Events filter** accepts `object_group`.

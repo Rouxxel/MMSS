@@ -110,7 +110,7 @@ Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement I
 #### Acceptance criteria
 
 1. WHEN an `investigate_incident` job runs THE SYSTEM SHALL run Vision Analysis, Behavior Analysis, Safety and Risk Assessment, and Incident Investigator in that order. [FR-INC-4]
-2. THE SYSTEM SHALL compute review priority with policy `policy-v1` (P-1 high, P-2 medium, P-3 low) and never from LLM output. [FR-INC-5]
+2. THE SYSTEM SHALL compute review priority with policy `policy-v2` (P-1 to P-11; see AGENTS.md section 4.3) and never from LLM output. [FR-INC-5]
 3. THE SYSTEM SHALL validate every agent output against its schema and against `allowed_references`. [FR-INC-6]
 4. IF LLM output fails validation twice, times out, or errors, THEN THE SYSTEM SHALL use template text and record `generation.method = template_fallback`. [FR-INC-6]
 5. IF any agent fails THEN THE SYSTEM SHALL store the partial findings and set status `analysis_incomplete`. [FR-INC-7]
@@ -167,3 +167,73 @@ Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement I
 3. WHILE analysis runs THE SYSTEM SHALL answer non-upload API requests in 500 ms or less. [NFR-3]
 4. WHEN a run repeats with identical video, config, weights, and hardware THE SYSTEM SHALL produce identical detections, events, incidents, and priorities. [NFR-4, INV-11]
 5. THE SYSTEM SHALL validate all data crossing component boundaries with Pydantic. [NFR-6]
+
+
+## Requirements added in version 0.2
+
+New requirements follow the PRD sections 7.11 to 7.14. Requirement 8.7 applies to text agents only: the Visual Verification Agent handles redacted crops through a separate vision client.
+
+### Requirement 13: Privacy redaction
+
+**User story:** As an operator, I want faces and license plates blurred before anything is stored, shown, or sent, so that the system protects the people in the footage.
+
+#### Acceptance criteria
+
+1. WHEN a frame is sampled THE SYSTEM SHALL detect faces and license plates and pixelate them in memory before the frame is stored, served, or sent. [FR-PRV-1]
+2. IF redaction fails for a frame THEN THE SYSTEM SHALL drop the frame, count it as failed with reason `redaction`, and continue. IF more than 5% of sampled frames fail THEN THE SYSTEM SHALL fail the run. [FR-PRV-2]
+3. IF the face model cannot be loaded THEN THE SYSTEM SHALL refuse to start a run and return `redaction-unavailable`.
+4. IF the plate model is unavailable THEN THE SYSTEM SHALL blur the lower band of every vehicle box instead and record `plate_mode = fallback`. [FR-PRV-4]
+5. THE SYSTEM SHALL NOT store faces or plates as detections, events, or crops. It SHALL keep only per-run counts. [FR-PRV-3]
+6. THE SYSTEM SHALL write, serve, and send images only when they are `RedactedFrame` values. No setting SHALL disable redaction.
+7. THE SYSTEM SHALL expose redaction statistics (frames redacted, frames dropped, regions blurred) on the run. [FR-PRV-5]
+
+### Requirement 14: Object classes and candidates
+
+**User story:** As an operator, I want people, animals, vehicles, and possible hazards detected as candidates with confidence, so that I know what the system saw and how sure it is.
+
+#### Acceptance criteria
+
+1. THE SYSTEM SHALL detect people, animals, and vehicles with the `general` adapter. [FR-CLS-1]
+2. WHERE the specialist adapters have installed weights THE SYSTEM SHALL detect `firearm_candidate`, `bladed_candidate`, `blunt_candidate`, `fire`, `smoke`, `hazard_label`, and `hazard_host`. [FR-CLS-2, FR-CLS-3, FR-CLS-4]
+3. IF an adapter has no weights THEN THE SYSTEM SHALL report it as unavailable in `GET /api/detectors` and continue with the others. [FR-CLS-7]
+4. THE SYSTEM SHALL create a candidate only after it appears in `k` of the last `m` sampled frames (defaults 3 of 5). [FR-CLS-6]
+5. WHEN a hazard label lies at least 60% inside a host object's box THE SYSTEM SHALL record `attached_to` with the host with the highest share. [FR-CLS-5]
+6. WHEN a weapon-like candidate's box overlaps a person track's box THE SYSTEM SHALL record `overlaps_track_id` as a position fact only. [FR-CLS-8]
+7. WHEN a candidate is confirmed THE SYSTEM SHALL emit `candidate_detected`. WHEN it is absent for `clear_after_seconds` THE SYSTEM SHALL emit `candidate_cleared`.
+8. THE SYSTEM SHALL open incidents for rules `weapon_candidate`, `fire_or_smoke`, `hazard_label`, and `animal_presence`, deduplicated by `(run_id, rule_id, subject_key, start_event_id)`.
+9. THE SYSTEM SHALL compute review priority with policy `policy-v2` and never from model text.
+10. THE SYSTEM SHALL generate candidate incident titles from fixed templates that contain no prohibited term.
+11. THE SYSTEM SHALL NOT mark a class as available unless the adapter reports weights installed.
+
+### Requirement 15: Verification and alerts
+
+**User story:** As an operator, I want a second check on each candidate and an alert in the app, so that I can decide quickly without the system acting for me.
+
+#### Acceptance criteria
+
+1. WHEN a candidate incident opens THE SYSTEM SHALL run a second-opinion detector on a redacted full-resolution crop and store a `Verification`. [FR-VER-1]
+2. WHERE `VLM_ENABLED=true` THE SYSTEM SHALL send up to three redacted crops to the configured model, rate limited by `VLM_MAX_CALLS_PER_MINUTE` and cached per candidate, and store the validated structured result. [FR-VER-2, FR-VER-5]
+3. IF the model response fails validation twice, times out, or errors THEN THE SYSTEM SHALL store verdict `unavailable` with the reason and continue. [FR-VER-3]
+4. THE SYSTEM SHALL NOT let a verdict dismiss an incident, create an incident, change an incident status, or lower a priority below `low`. [FR-VER-4]
+5. THE SYSTEM SHALL reject any image sent to the vision client that is not a redacted crop.
+6. WHEN an incident opens with provisional priority medium or higher THE SYSTEM SHALL create an in-app alert from a fixed template and update it when verification finishes. [FR-ALR-1, FR-ALR-2]
+7. WHEN the operator acknowledges an alert THE SYSTEM SHALL record the reviewer name, time, and note, and SHALL NOT change the incident status. [FR-ALR-4]
+8. WHERE `ALERT_WEBHOOK_URL` is set THE SYSTEM SHALL post one fixed-template message to it per alert created. Otherwise it SHALL make no outbound call. [FR-ALR-5]
+9. THE SYSTEM SHALL NOT perform any action toward third parties. [FR-ALR-6]
+
+### Requirement 16: Live sources and access
+
+**User story:** As an operator, I want to analyze a camera I am authorized to use, with blurred frames only and short retention, so that I can use MMSS on a real place responsibly.
+
+#### Acceptance criteria
+
+1. IF `MMSS_ACCESS_TOKEN` or `MMSS_SECRET_KEY` is not set THEN THE SYSTEM SHALL return `live-disabled` for source and live endpoints. [FR-LIV-8]
+2. WHEN a source is created THE SYSTEM SHALL require `authorization.confirmed = true` and store who confirmed and when, and otherwise return `source-authorization-required`. [FR-LIV-1]
+3. THE SYSTEM SHALL encrypt stream URLs at rest, return only masked URLs, and never log URLs with credentials. [FR-LIV-2]
+4. WHEN a source is tested THE SYSTEM SHALL return one redacted preview frame or `source-unreachable`. [FR-LIV-3]
+5. WHILE a live run is active THE SYSTEM SHALL analyze the latest frame at each sampling tick and drop frames when analysis is behind. [FR-LIV-4]
+6. THE SYSTEM SHALL serve only the latest redacted, annotated frame for the live view and SHALL NOT expose the raw stream. [FR-LIV-5]
+7. IF the stream drops THEN THE SYSTEM SHALL reconnect with exponential backoff and report `connecting`, `online`, `degraded`, or `offline`. [FR-LIV-6]
+8. THE SYSTEM SHALL delete live data older than `RETENTION_DAYS` once a day and SHALL NOT store raw live frames. [FR-LIV-7]
+9. THE SYSTEM SHALL contain no camera discovery, scanning, or public camera lists. [FR-LIV-9]
+10. WHEN `MMSS_ACCESS_TOKEN` is set THE SYSTEM SHALL require a valid session cookie on every endpoint except `/api/health` and `/api/auth/*`.

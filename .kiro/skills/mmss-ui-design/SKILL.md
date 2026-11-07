@@ -117,3 +117,21 @@ Errors appear where the content would be. Toasts are optional extras, not the on
 - Mixing the AI and human styles so a note looks like a model output.
 - Hard-coded colors that skip the contrast check.
 - Third-party fonts or icon CDNs. Use `lucide-react` from the bundle and local fonts.
+
+## v0.2 additions
+
+See `mmss-live-alerts-ui` for the alert banner, verification card, sources, and live view.
+
+- **Nav items:** Overview, Simulations, Incident Center, Alerts, Event Timeline, Sources, Settings. Show an active-alert count next to Alerts as text.
+- **Privacy badge:** `PrivacyBadge` reads "Privacy filter on" with a short tooltip "Faces and license plates are blurred before frames are stored or shown." It appears on the workspace header, run panel, live view, and evidence galleries. It never claims anonymity.
+- **Class labels** (always text, plus color): People, Animals, Vehicles, Possible firearm-like object, Possible bladed object, Possible blunt object, Flame-like region, Smoke-like region, Hazard label. One file owns them.
+- **Alert level labels:** "Urgent" and "Notice". Alert status: Active, Acknowledged, Dismissed.
+- **Verdict labels:** Confirmed, Not confirmed, Inconclusive, Unavailable, always under the heading "Automated check".
+- **Source status labels:** Connecting, Online, Degraded, Offline.
+- **Provenance:** detector output and second-opinion detector verdicts are Observed. VLM descriptions are AI interpretation. Alert acknowledgments are Human decision. Alert messages themselves are template text: label them "Generated from a fixed template".
+- **Fixed copy added:**
+  - Next to any candidate: "Automated detection of this object class is unreliable at this distance. The video does not establish what the object is."
+  - Live view: "Live view shows blurred frames. Only use cameras you own or are authorized to use."
+  - Retention: "Live data is deleted after {n} days."
+- **Words never to use:** armed, gunman, threat, danger, suspect, intruder (see the full list in `ai-safety.md`). The word "weapon" appears only inside "weapon-like" group names in settings and docs, not as a headline claim about a person.
+- **Unavailable features** are shown disabled with a reason ("No weights installed"), not hidden, so judges see honest status.

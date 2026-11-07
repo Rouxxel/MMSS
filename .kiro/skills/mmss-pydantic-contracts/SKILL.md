@@ -107,3 +107,14 @@ If `from_type` cannot satisfy a constrained type, write a strategy next to the m
 - `from_attributes=True` is needed when building a response model from an ORM row. Keep it in a separate `*Response` config, not in the base.
 - Do not put mutable defaults on fields. Use `Field(default_factory=list)`.
 - Floats in JSON: round timestamps to 3 decimals where they are created, not in the model.
+
+## v0.2 additions
+
+- New enums: `ObjectGroup`, `SessionSourceType`, `RunMode`, `SourceKind`, `SourceStatus`, `VerificationMethod`, `VerificationVerdict`, `AlertLevel`, `AlertStatus`. New values in `EventType` (`candidate_detected`, `candidate_cleared`), `RuleId`, `AgentName` (`visual_verification`), `GenerationMethod` (`vlm`), `JobType` (`live_run`, `verify_incident`).
+- **Class registry:** one dict `CLASS_REGISTRY: dict[ObjectGroup, frozenset[str]]`. A `model_validator` on `Detection` checks `class_name` is allowed for `object_group`. Faces and plates have no entry, so they cannot be constructed as detections.
+- **Weapon-like groups** end in `_candidate`. Do not add a group named `weapon` or `gun`.
+- **Source create model** carries the full `url` once (`SecretStr`), `authorization` (`confirmed` must be `True`, enforced by a validator). The response model has `url_masked` and no `url` field at all.
+- **Verification** text fields: `Field(min_length=1, max_length=600)`. The model forbids extra fields.
+- **Alert** `message` is plain `str` set by code. A test checks it equals the template output.
+- New ID prefixes: `src`, `ver`, `alr`.
+- These are additive until M0, so edit freely before the freeze; after it only add optional fields.

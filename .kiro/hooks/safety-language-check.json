@@ -4,11 +4,11 @@
     {
       "name": "Safety and language check",
       "trigger": "PostFileSave",
-      "description": "After agent, LLM, or frontend feature code is saved, review it against the MMSS AI safety rules.",
-      "matcher": "(backend[\\\\/]src[\\\\/](agents|llm)[\\\\/]|frontend[\\\\/]features[\\\\/])",
+      "description": "After agent, LLM, verification, alert, or frontend feature code is saved, review it against the MMSS AI safety rules.",
+      "matcher": "(backend[\\\\/]src[\\\\/](agents|llm|verification|alerts|perception|incidents)[\\\\/]|frontend[\\\\/](features|components)[\\\\/])",
       "action": {
         "type": "agent",
-        "prompt": "A file containing agent logic, LLM code, prompts, or user-facing UI was just saved. Review only that file against .kiro/steering/ai-safety.md. Check for: prohibited capabilities (facial recognition, identity matching, re-identification, demographic inference, intent inference, autonomous actions, sending frames or images to an LLM); prohibited terms in generated text, templates, prompts, or UI copy (exempt fixed text that negates them, such as 'does not indicate intent'); priority labeled as anything other than 'Review priority'; missing provenance labels (Observed, AI interpretation, AI interpretation (template), Human decision); and any path that lets an LLM set priority, timestamps, track IDs, or evidence. Report each violation with the line and a suggested fix. If there are none, reply with one line saying the file passes."
+        "prompt": "A file with agent logic, model prompts or validators, verification, alerts, incident rules, or user-facing UI was just saved. Review only that file against .kiro/steering/ai-safety.md. Check for: prohibited capabilities (face recognition or attributes, identity matching, re-identification, demographic inference, intent or threat inference about a person, actions toward third parties such as emergency calls, sirens or locks, camera discovery or scanning); prohibited terms in generated text, templates, prompts, labels, titles, alert messages or UI copy (exempt fixed text that negates them, such as 'does not indicate intent'), including the added terms armed, gunman, shooter, attacker, assailant, perpetrator, terrorist; weapon-like outputs described as a fact about a person instead of a candidate about an object; priority labeled as anything other than 'Review priority'; missing provenance labels (Observed, AI interpretation, AI interpretation (template), Human decision); any path where model text sets priority, alert text, titles, timestamps, track IDs, or evidence; a verification verdict that can dismiss or create an incident or lower priority below low; alert text not coming from a fixed template. Report each violation with the line and a suggested fix. If there are none, reply with one line saying the file passes."
       }
     }
   ]

@@ -75,3 +75,20 @@ inclusion: always
 - If a contract changed: `schema_version` reviewed, `contracts/openapi.json` regenerated, `documentation/technical/DATA_CONTRACTS.md` updated.
 - No prohibited capability or language introduced (see `ai-safety.md`).
 - The matching task in `.kiro/specs/<side>/tasks.md` is checked off.
+
+## Privacy and detection rules (code)
+
+- Image-handling functions (frame store, evidence writer, crop writer, API image responses, vision client) take `RedactedFrame` only. Create it only with `Redactor.apply()`.
+- Redaction is fail-closed: on any error drop the frame and count it. There is no setting that disables redaction. Tests use `FakeRedactor`.
+- Never save faces or plates as detections, events, or crops. Only counts.
+- Detections use `object_group` and `class_name` validated by the class registry. Weapon-like groups end in `_candidate`.
+- Detector adapters implement the `Detector` protocol, report availability, and never raise on a missing weight file. They report `available = false`.
+- Alert messages and incident titles come from fixed templates in pure modules. No model writes them.
+- Priority comes from `priority_for(...)` (policy-v2). Never from model text.
+- Camera URLs are encrypted at rest, masked in responses, and never logged.
+
+## Checklists in plans
+
+- The implementation plans are the single place for subtask checkboxes. Tick `[x]` in the same commit as the work.
+- Spec `tasks.md` files hold phase-level checkboxes. Tick a phase there only when all its subtasks in the plan are ticked and its demo works.
+- Use the subtask ID in the commit message (`B2.8: ...`, `F5.1: ...`).

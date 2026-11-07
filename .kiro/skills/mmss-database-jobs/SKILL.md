@@ -131,3 +131,14 @@ ULIDs sort by creation time, so use keyset pagination on `id`. The cursor is the
 - Autogenerate does not detect changes to `JSONB` contents or CHECK constraints reliably.
 - A long transaction in the pipeline holds locks. Commit per frame batch.
 - `datetime.utcnow()` is naive and deprecated. Use `datetime.now(UTC)`.
+
+## v0.2 additions
+
+- **New tables:** `sources`, `verifications`, `alerts` (all cascade from their parents; `sources` is not a child of a session, and a session references a source with `ON DELETE SET NULL`). Encrypted URL column is `Text`.
+- **New job types:** `live_run` and `verify_incident`. Add them to the claim queries. `live_run` jobs have no natural end: heartbeats keep them alive, `cancel_requested` stops them, and the stale sweep marks a dead one `failed` and the source `offline`.
+- **Incident dedup key** is now `(run_id, rule_id, subject_key, start_event_id)`. `subject_key` is a string column (zone ID, or `group:track_id`, or a static key).
+- **Alerts:** one row per incident (`UNIQUE(incident_id)`). Update in place on verification. Store `channels` as JSONB.
+- **Verification:** keep the crop file references in an internal column that the API never returns.
+- **Retention sweep:** delete finished live runs older than `RETENTION_DAYS` (rows cascade) and their directories. Run daily in the worker with its own session. Test it with a fake clock.
+- **Redaction stats** are counters on `analysis_runs` (integers). Do not add columns for coordinates.
+- **Live runs** write detections and events in batches like file runs. Commit at least once per second so the UI sees progress.

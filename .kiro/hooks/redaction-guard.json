@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Redaction guard",
+      "trigger": "PostFileSave",
+      "description": "After code that touches images is saved, check that only redacted frames can be stored, served, or sent.",
+      "matcher": "backend[\\\\/]src[\\\\/](redaction|video|sources|detection|verification|investigation|resources[\\\\/]storage|api_endpoints[\\\\/]routers[\\\\/](frames|live|sources|video)[^\\\\/]*)",
+      "action": {
+        "type": "agent",
+        "prompt": "A backend file that handles images or video was just saved. Review only that file against the privacy rules in .kiro/steering/ai-safety.md and documentation/quality/PRIVACY_REDACTION.md. Check that: every function that writes an image to disk, returns image bytes from the API, caches a live frame, writes a crop or evidence image, or sends an image to a model calls require_redacted or takes a RedactedFrame; cv2.imwrite and cv2.imencode are never called on a raw frame; RedactedFrame( is constructed only inside src/redaction; a redaction error drops the frame and counts it rather than falling back to the raw frame; face landmarks, face crops, and face or plate coordinates are not stored or logged; no raw frame is kept in a queue, cache, pre-roll buffer, temp file, or log; camera URLs with credentials are not logged or returned; there is no setting that disables redaction. The in-memory general detector may read the raw frame. Report each violation with the line and a fix. If there are none, reply with one line saying the file passes."
+      }
+    }
+  ]
+}

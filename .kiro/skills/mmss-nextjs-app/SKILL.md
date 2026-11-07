@@ -131,3 +131,13 @@ CMD ["node", "server.js"]
 - Putting `"use client"` on a layout and turning the whole tree into client code for no reason.
 - Forgetting that `NEXT_PUBLIC_*` is build-time only.
 - Letting `next dev` hot reload recreate the `<video>` element and lose playback position. Keep the player in a component that does not remount on parent state changes.
+
+## v0.2 additions
+
+- **Routes added:** `/alerts`, `/sources`, `/login`. The alert banner is mounted once in `app/layout.tsx` (a small client component), so it appears on every route.
+- **Cookies:** the access cookie is set by the backend and sent automatically on same-origin requests, including `<img>` requests, through the `/api/*` rewrite. Do not read or write it in JavaScript. Do not use Next.js middleware for auth; the API enforces it and the client redirects on `401`.
+- **Live frames and the proxy:** frames are small and frequent. Test that the rewrite does not cache them (the API sends `Cache-Control: no-store`). Fetch with `cache: "no-store"`.
+- **Audio asset:** put the alert sound in `public/` (no remote assets).
+- **Hidden tabs:** polling hooks check `document.visibilityState` so a background tab does not hammer the API.
+- **Env:** `NEXT_PUBLIC_API_MOCKS=true` also mocks live and alert endpoints. Never ship a build with mocks on.
+- **Telemetry and fonts:** unchanged. Telemetry off, local or system fonts.

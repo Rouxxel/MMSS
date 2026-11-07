@@ -152,3 +152,70 @@ Before the demo, run 10 incidents with the real model (`llm` marker). Check tone
 - Letting a template contain a prohibited word. Run the prohibited-term check over all templates in a test.
 - Putting the zone name into the system prompt.
 - Using the LLM for the incident title or the timeline.
+
+## v0.2 additions
+
+### Two kinds of models
+
+| Model | Input | Used by | When |
+| --- | --- | --- | --- |
+| Text LLM | Structured JSON | Behavior, Risk, Investigator | `LLM_ENABLED`, once per incident |
+| Vision-language model (VLM) | Redacted crops plus a fixed prompt | Visual Verification | `VLM_ENABLED`, per new candidate, rate limited |
+
+Neither sees every frame. Neither sets priority, alert text, titles, or timelines.
+
+### VisionClient
+
+```python
+class VisionClient(Protocol):
+    def verify(self, crops: list[RedactedFrame], candidate: CandidateInfo, prompt_version: str) -> VerificationAnswer: ...
+```
+
+- First line of `verify`: `crops = [require_redacted(c) for c in crops]`. Raise `TypeError` for anything else (INV-17).
+- Encode each crop as a JPEG data URL (long side at most 512 px) and send it as image content in a chat message to an OpenAI-compatible multimodal endpoint. Keep the base64 inside this class. It must not appear in logs, exceptions, or text-agent contexts.
+- Same safety settings as the text client: temperature 0, `max_retries=0` in the SDK (our own retry), timeout `VLM_TIMEOUT_SECONDS`.
+- `StubVisionClient` returns scripted answers keyed by attempt number, including invalid JSON, prohibited terms, identity terms, and timeouts.
+- Rate limit with a token bucket (`VLM_MAX_CALLS_PER_MINUTE`) and cache by `(run_id, candidate_key)` for `reverify_interval_seconds`. Over the limit returns `unavailable` with reason `rate_limited`.
+
+### Answer model and validation
+
+```python
+class VerificationAnswer(MmssModel):
+    verdict: Literal["confirmed", "not_confirmed", "inconclusive"]
+    object_description: str = Field(min_length=1, max_length=600)
+    confidence: Literal["low", "medium", "high"]
+    visible_evidence: list[str] = Field(max_length=5)
+    alternative_explanations: list[str] = Field(max_length=5)
+```
+
+Checks after parsing: each string is 1 to 600 characters, no prohibited term, no identity term (age, gender, ethnicity, face, clothing used to identify), no person descriptions. One retry with the violation codes. Then store `unavailable` with `fallback_reason` (`validation`, `timeout`, `rate_limited`, `disabled`).
+
+### Prompt `verify-v1.md`
+
+States the role, the candidate class, "describe only the object, never people", the neutral wording rules, the JSON shape, and "say inconclusive when unsure". The prompt is a versioned file. Candidate class and camera name go in a JSON data block, not in the instructions.
+
+### Merging verdicts
+
+| Detector (crop re-detect) | VLM | Stored verdict |
+| --- | --- | --- |
+| confirmed | confirmed | confirmed |
+| confirmed | not_confirmed or inconclusive | inconclusive |
+| not_confirmed | any | inconclusive (detector overrules a VLM "confirmed") |
+| inconclusive | any | the VLM verdict if present, else inconclusive |
+| any | unavailable | detector verdict |
+
+Store both results (two `Verification` rows or one row with both). The incident `verification_id` points to the merged result.
+
+### Agent additions
+
+- `visual_verification` joins `AgentName`. Its finding has `generation.method = "vlm"` or `"deterministic"`.
+- Vision Analysis adds candidate signals: box height under 32 px, peak confidence under 0.6, fewer than `k + 2` confirming frames.
+- Risk calls `priority_for(...)` with the stored verdict. Behavior and Investigator add the candidate patterns (`candidate_detected` then `candidate_cleared`).
+- Candidate reports add the fixed uncertainty: "Automated detection of this object class is unreliable at this distance. The video does not establish what the object is."
+
+### Tests
+
+- VLM answer "confirmed" for a medium case never changes the stored priority except through `priority_for`.
+- Invalid JSON twice gives `unavailable`; the alert still exists.
+- A raw numpy array passed to `verify` raises `TypeError`.
+- No prompt file contains a placeholder that takes user-entered text outside the JSON block.
