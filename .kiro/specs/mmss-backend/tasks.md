@@ -9,7 +9,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: `docker compose up db api` serves `/api/docs` with every endpoint
   - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 12.5_
 
-- [ ] 2. Phase 1: Sessions, video, zones (Nov 10 to 13), subtasks B1.1 to B1.9
+- [x] 2. Phase 1: Sessions, video, zones (Nov 10 to 13), subtasks B1.1 to B1.9
   - Sessions CRUD and delete, stats and system, upload and probe, Range streaming, zones and presets
   - Demo: create a session, upload the clip, play it, apply the preset
   - _Requirements: 1.1 to 1.6, 2.1 to 2.9, 4.1 to 4.6_

@@ -11,11 +11,13 @@
 """
 
 #Third-party imports
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.models.system import Stats
-from src.services import contract_stubs
+from src.resources.db.session import get_db
+from src.services import stats_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -26,6 +28,6 @@ router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]])
 
 @router.get(route_path("stats", "get"), response_model=Stats)
 @SlowLimiter.limit(limit_for("stats", "get"))
-def get_stats(request: Request) -> Stats:
+def get_stats(request: Request, db: DbSession = Depends(get_db)) -> Stats:
     """Return dashboard totals."""
-    return contract_stubs.stats()
+    return stats_service.get_stats(db)

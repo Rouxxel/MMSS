@@ -24,7 +24,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 | Phase | Name | Dates | Done |
 | --- | --- | --- | --- |
 | 0 | Foundation and contract | Nov 7 to 9 | [x] |
-| 1 | Sessions, video, zones | Nov 10 to 13 | [ ] |
+| 1 | Sessions, video, zones | Nov 10 to 13 | [x] |
 | 2 | Jobs, sampling, redaction | Nov 12 to 16 | [ ] |
 | 3 | Detection, events, incidents | Nov 15 to 20 | [ ] |
 | 4 | Agents, reports, review | Nov 19 to 23 | [ ] |
@@ -151,15 +151,15 @@ Goal: the repo is clean, the stack starts, and every endpoint exists with its fi
 
 Goal: a user can create a session, upload an MP4, play it, and save a zone.
 
-- [ ] B1.1 Sessions service: create, list (cursor pagination), get, delete with cascade and storage removal (`set_allowed_root(DATA_DIR)`). Tests.
-- [ ] B1.2 `/api/stats` and `/api/system` (no secrets, includes `live_enabled`, `vlm_enabled`, redaction info, detector list placeholder).
-- [ ] B1.3 Confined `stream_to_file` helper in `resources/storage`. Test path escape attempts.
-- [ ] B1.4 Upload: reject early by `Content-Length`, chunked copy with a size cap, extension and MIME check, OpenCV probe, duration limit, timestamp-source detection, `videos` migration. Tests for 413, 415, 422, 409.
-- [ ] B1.5 Range streaming for the video. Verify Starlette's `FileResponse` first. Tests for 206 and 416.
-- [ ] B1.6 Zones: `zones/geometry.py` (build polygon, anchor, covers), `PUT` and `GET /zones`, `zone-invalid`, session becomes `ready`, `zones` migration. Zone rules include a `groups` list (default `["person"]`).
-- [ ] B1.7 Tests: geometry units, P-8, P-9.
-- [ ] B1.8 `scenarios/warehouse-demo.json` and `GET /api/scenarios`.
-- [ ] B1.9 Session `source_type` and `source_id` fields exist (live not enabled yet).
+- [x] B1.1 Sessions service: create, list (cursor pagination), get, delete with cascade and storage removal (`set_allowed_root(DATA_DIR)`). Tests.
+- [x] B1.2 `/api/stats` and `/api/system` (no secrets, includes `live_enabled`, `vlm_enabled`, redaction info, detector list placeholder).
+- [x] B1.3 Confined `stream_to_file` helper in `resources/storage`. Test path escape attempts.
+- [x] B1.4 Upload: reject early by `Content-Length`, chunked copy with a size cap, extension and MIME check, OpenCV probe, duration limit, timestamp-source detection, `videos` migration. Tests for 413, 415, 422, 409.
+- [x] B1.5 Range streaming for the video. Verify Starlette's `FileResponse` first. Tests for 206 and 416.
+- [x] B1.6 Zones: `zones/geometry.py` (build polygon, anchor, covers), `PUT` and `GET /zones`, `zone-invalid`, session becomes `ready`, `zones` migration. Zone rules include a `groups` list (default `["person"]`).
+- [x] B1.7 Tests: geometry units, P-8, P-9.
+- [x] B1.8 `scenarios/warehouse-demo.json` and `GET /api/scenarios`.
+- [x] B1.9 Session `source_type` and `source_id` fields exist (live not enabled yet).
 
 **Phase 1 demo:** create a session, upload the demo clip, play it from `/api/sessions/{id}/video`, apply the preset, read it back.
 

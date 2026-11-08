@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 
 #Other files imports
 from src.models.system import ScenarioList
-from src.services import contract_stubs
+from src.services import scenarios_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -29,4 +29,4 @@ router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]])
 @SlowLimiter.limit(limit_for("scenarios", "list"))
 def list_scenarios(request: Request) -> ScenarioList:
     """List scenario presets."""
-    return ScenarioList(items=contract_stubs.scenarios())
+    return scenarios_service.list_scenarios()

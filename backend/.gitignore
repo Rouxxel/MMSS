@@ -267,3 +267,5 @@ ecs-task-definition-final.json
 trust-policy.json
 apprunner-service.json
 
+
+.pytest_tmp/

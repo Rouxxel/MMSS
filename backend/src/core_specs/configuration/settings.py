@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # --- storage and database ---
     database_url: str = "postgresql+psycopg://mmss:mmss@127.0.0.1:5432/mmss"
     data_dir: Path = Path("./data")
+    #Scenario presets (JSON files). Compose mounts the repo's scenarios/ folder here.
+    scenarios_dir: Path = Path("../scenarios")
 
     # --- limits and defaults ---
     max_upload_mb: int = 500

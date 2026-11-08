@@ -1,0 +1,16 @@
+{
+  "scenario_id": "warehouse-demo",
+  "name": "Warehouse: restricted equipment area",
+  "description": "Prolonged presence in a restricted equipment area. Polygon coordinates are placeholders; adjust them to the real footage.",
+  "zones": [
+    {
+      "name": "Restricted equipment area",
+      "polygon": [[0.52, 0.41], [0.88, 0.40], [0.93, 0.95], [0.49, 0.97]],
+      "rules": {
+        "alert_on_entry": false,
+        "dwell_threshold_seconds": 30.0,
+        "groups": ["person"]
+      }
+    }
+  ]
+}
