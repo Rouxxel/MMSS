@@ -23,7 +23,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 
 | Phase | Name | Dates | Done |
 | --- | --- | --- | --- |
-| 0 | Foundation and contract | Nov 7 to 9 | [ ] |
+| 0 | Foundation and contract | Nov 7 to 9 | [x] |
 | 1 | Sessions, video, zones | Nov 10 to 13 | [ ] |
 | 2 | Jobs, sampling, redaction | Nov 12 to 16 | [ ] |
 | 3 | Detection, events, incidents | Nov 15 to 20 | [ ] |
@@ -117,30 +117,30 @@ Goal: the repo is clean, the stack starts, and every endpoint exists with its fi
 ### Repository and Kiro
 
 - [ ] B0.1 Pull `main`. Read `.kiro/steering/`, your spec, and the skills. Open the Agent Hooks panel and confirm the hooks load.
-- [ ] B0.2 Remove `test_*.py` and `*_test.py` from `backend/.gitignore`.
-- [ ] B0.3 Delete the example routers, `example_item_service.py`, and `models_example.py`. Remove Redis (`root_endpoint.py`, `main.py`, `src/resources/cache/`, requirements).
-- [ ] B0.4 Move health to `/api/health`. Add a `HOST` env override that defaults to `127.0.0.1`.
-- [ ] B0.5 Update `backend/DOCKERFILE`: health check at `/api/health`, run `alembic upgrade head` before the API starts, create `/data` owned by `appuser`.
-- [ ] B0.6 Write root `docker-compose.yml` (`db`, `api`, ports on `127.0.0.1`, volumes `mmss-db` and `mmss-data`; `worker` and `web` commented until ready) and root `.env.example` with every variable in TECH_STACK section 5.2.
-- [ ] B0.7 Create `requirements.txt` (pinned) and `requirements-dev.txt`. Add `pytest.ini` with markers `slow` and `llm`.
-- [ ] B0.8 Test: `/api/health` returns 200 with `status: ok`.
+- [x] B0.2 Remove `test_*.py` and `*_test.py` from `backend/.gitignore`.
+- [x] B0.3 Delete the example routers, `example_item_service.py`, and `models_example.py`. Remove Redis (`root_endpoint.py`, `main.py`, `src/resources/cache/`, requirements).
+- [x] B0.4 Move health to `/api/health`. Add a `HOST` env override that defaults to `127.0.0.1`.
+- [x] B0.5 Update `backend/DOCKERFILE`: health check at `/api/health`, run `alembic upgrade head` before the API starts, create `/data` owned by `appuser`.
+- [x] B0.6 Write root `docker-compose.yml` (`db`, `api`, ports on `127.0.0.1`, volumes `mmss-db` and `mmss-data`; `worker` and `web` commented until ready) and root `.env.example` with every variable in TECH_STACK section 5.2.
+- [x] B0.7 Create `requirements.txt` (pinned) and `requirements-dev.txt`. Add `pytest.ini` with markers `slow` and `llm`.
+- [x] B0.8 Test: `/api/health` returns 200 with `status: ok`.
 
 ### Core infrastructure
 
-- [ ] B0.9 `settings.py` (env) and the `"mmss"` section in `config_file.json`. Add `src/utils/route_config.py` (`resource_cfg`, `route_cfg`, `limit_for`).
-- [ ] B0.10 SQLAlchemy engine and session. Alembic setup. Migration 0001 for `sessions`. Migrations run on `api` start.
-- [ ] B0.11 `ids.py` (prefixed ULIDs including `src`, `ver`, `alr`). Test prefixes and ordering.
-- [ ] B0.12 `problem_details.py`: `MmssError` and handlers for `MmssError`, `HTTPException`, validation, 429, catch-all. Tests for each.
-- [ ] B0.13 Rate limits in `config_file.json`: polling 600/m, upload 10/m, login 10/m, others 120/m.
-- [ ] B0.14 `tests/conftest.py`: temp `DATA_DIR` with `set_allowed_root`, test database, `TestClient`.
+- [x] B0.9 `settings.py` (env) and the `"mmss"` section in `config_file.json`. Add `src/utils/route_config.py` (`resource_cfg`, `route_cfg`, `limit_for`).
+- [x] B0.10 SQLAlchemy engine and session. Alembic setup. Migration 0001 for `sessions`. Migrations run on `api` start.
+- [x] B0.11 `ids.py` (prefixed ULIDs including `src`, `ver`, `alr`). Test prefixes and ordering.
+- [x] B0.12 `problem_details.py`: `MmssError` and handlers for `MmssError`, `HTTPException`, validation, 429, catch-all. Tests for each.
+- [x] B0.13 Rate limits in `config_file.json`: polling 600/m, upload 10/m, login 10/m, others 120/m.
+- [x] B0.14 `tests/conftest.py`: temp `DATA_DIR` with `set_allowed_root`, test database, `TestClient`.
 
 ### Contract skeleton
 
-- [ ] B0.15 `MmssModel` base, all enums (including `ObjectGroup`, new `EventType`, `RuleId`, `VerificationVerdict`, `AlertLevel`, `SourceKind`), and the class registry in `src/models/`.
-- [ ] B0.16 All entity models from DATA_CONTRACTS sections 3 and 5 (Session, Video, Zone, Run, Detection, Track, Event, Incident, AgentFinding, Report, Review, Source, Verification, Alert).
-- [ ] B0.17 One router file per resource with typed `response_model`, returning fixtures: sessions, video, zones, scenarios, runs, detections, events, incidents, reviews, reports, frames, detectors, sources, live, alerts, auth, stats, system, health.
-- [ ] B0.18 `tests/fixtures/contract_examples.py`: warehouse demo incident, a candidate incident with a verification, an alert, a source.
-- [ ] B0.19 `scripts/export_openapi.py` writes `contracts/openapi.json` (sorted keys). Snapshot test. Round-trip tests (P-12). `extra="forbid"` tests.
+- [x] B0.15 `MmssModel` base, all enums (including `ObjectGroup`, new `EventType`, `RuleId`, `VerificationVerdict`, `AlertLevel`, `SourceKind`), and the class registry in `src/models/`.
+- [x] B0.16 All entity models from DATA_CONTRACTS sections 3 and 5 (Session, Video, Zone, Run, Detection, Track, Event, Incident, AgentFinding, Report, Review, Source, Verification, Alert).
+- [x] B0.17 One router file per resource with typed `response_model`, returning fixtures: sessions, video, zones, scenarios, runs, detections, events, incidents, reviews, reports, frames, detectors, sources, live, alerts, auth, stats, system, health.
+- [x] B0.18 `tests/fixtures/contract_examples.py`: warehouse demo incident, a candidate incident with a verification, an alert, a source.
+- [x] B0.19 `scripts/export_openapi.py` writes `contracts/openapi.json` (sorted keys). Snapshot test. Round-trip tests (P-12). `extra="forbid"` tests.
 - [ ] B0.20 Tell the partner the contract is frozen as v1.0 (**M0**).
 
 **Phase 0 demo:** `docker compose up db api` serves `/api/docs` listing every endpoint. The partner can run `npm run gen:api`.

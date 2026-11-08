@@ -107,6 +107,9 @@ Errors follow RFC 9457 problem details.
 | `source-in-use` | 409 | Delete requested for a source with an active live run. |
 | `detector-unavailable` | 422 | A requested detector adapter has no weights available. |
 | `redaction-unavailable` | 503 | The face detection model could not be loaded, so no run can start. |
+| `method-not-allowed` | 405 | HTTP method not supported on the path. |
+| `rate-limited` | 429 | Rate limit exceeded. |
+| `bad-request` | 4xx | Other client errors raised by the framework. |
 | `internal` | 500 | Unexpected error. `detail` never includes stack traces or secrets. |
 
 ## 4. Endpoint details

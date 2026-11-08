@@ -1,49 +1,206 @@
 {
-    "defaults":{
-        "general_data_path":"src/core_specs/data/general_data.json"
-    },
-    
-    "logging":{
-        "logging_level":"debug",
-        "dir_name":"logs",
-        "log_file_name":"x_bcknd"
-    },
-    "email_validation":{
-        "allowed_providers":["gmail","outlook","yahoo","hotmail","icloud","protonmail","aol","zoho","gmx","mail"],
-        "allowed_tlds":["com", "org", "net", "co", "io", "edu", "gov"]
+    "defaults": {
+        "general_data_path": "src/core_specs/data/general_data.json"
     },
 
-    "network":{
+    "logging": {
+        "logging_level": "debug",
+        "dir_name": "logs",
+        "log_file_name": "mmss_bcknd"
+    },
+
+    "email_validation": {
+        "allowed_providers": ["gmail", "outlook", "yahoo", "hotmail", "icloud", "protonmail", "aol", "zoho", "gmx", "mail"],
+        "allowed_tlds": ["com", "org", "net", "co", "io", "edu", "gov"]
+    },
+
+    "network": {
         "uvicorn_app_reference": "main:app",
-        "server_port":8000,
-        "host": "0.0.0.0",
+        "server_port": 8000,
+        "host": "127.0.0.1",
         "reload": false,
         "workers": 1,
         "proxy_headers": true
     },
 
+    "mmss": {
+        "api_version": "0.1.0",
+        "pipeline_version": "0.1.0",
+        "policy_version": "policy-v2",
+        "pipeline": {
+            "entry_confirm_frames": 2,
+            "exit_confirm_frames": 2,
+            "track_lost_timeout_seconds": 2.0,
+            "confirm_k": 3,
+            "confirm_m": 5,
+            "clear_after_seconds": 3.0,
+            "sampling_fps_min": 0.5,
+            "confidence_min": 0.05,
+            "confidence_max": 0.95
+        },
+        "limits": {
+            "detections_window_seconds": 60,
+            "page_size_default": 50,
+            "page_size_max": 200,
+            "upload_chunk_bytes": 1048576
+        },
+        "stub_mode": true
+    },
+
     "endpoints": {
-        "root_directory_endpoint":{
-            "request_limit":25,
-            "unit_of_time_for_limit":"m",
-            "endpoint_prefix": "",
-            "endpoint_tag":"root",
-            "endpoint_route": "/"
+        "health": {
+            "endpoint_prefix": "/api/health",
+            "endpoint_tag": "health",
+            "routes": {
+                "get": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
         },
-        
-        "example_endpoint_1": {
-            "request_limit": 3,
-            "unit_of_time_for_limit": "m",
-            "endpoint_prefix": "/subsection",
-            "endpoint_tag": "tag_name",
-            "endpoint_route": "/endpoint_name"
+        "system": {
+            "endpoint_prefix": "/api/system",
+            "endpoint_tag": "system",
+            "routes": {
+                "get": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
         },
-        "example_endpoint_2": {
-            "request_limit": 5,
-            "unit_of_time_for_limit": "m",
-            "endpoint_prefix": "/subsection",
-            "endpoint_tag": "tag_name",
-            "endpoint_route": "/items/{item_id}"
+        "stats": {
+            "endpoint_prefix": "/api/stats",
+            "endpoint_tag": "stats",
+            "routes": {
+                "get": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "scenarios": {
+            "endpoint_prefix": "/api/scenarios",
+            "endpoint_tag": "scenarios",
+            "routes": {
+                "list": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "detectors": {
+            "endpoint_prefix": "/api/detectors",
+            "endpoint_tag": "detectors",
+            "routes": {
+                "list": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "sessions": {
+            "endpoint_prefix": "/api/sessions",
+            "endpoint_tag": "sessions",
+            "routes": {
+                "create": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "list": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "get_one": {"endpoint_route": "/{session_id}", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "delete": {"endpoint_route": "/{session_id}", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "video": {
+            "endpoint_prefix": "/api/sessions/{session_id}",
+            "endpoint_tag": "video",
+            "routes": {
+                "upload": {"endpoint_route": "/video", "request_limit": 10, "unit_of_time_for_limit": "m"},
+                "stream": {"endpoint_route": "/video", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "preview": {"endpoint_route": "/preview-frame", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "zones": {
+            "endpoint_prefix": "/api/sessions/{session_id}/zones",
+            "endpoint_tag": "zones",
+            "routes": {
+                "get": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "put": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "runs": {
+            "endpoint_prefix": "/api",
+            "endpoint_tag": "runs",
+            "routes": {
+                "analyze": {"endpoint_route": "/sessions/{session_id}/analyze", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "cancel": {"endpoint_route": "/runs/{run_id}/cancel", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "list": {"endpoint_route": "/sessions/{session_id}/runs", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "status": {"endpoint_route": "/sessions/{session_id}/status", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "detections": {
+            "endpoint_prefix": "/api/sessions/{session_id}/detections",
+            "endpoint_tag": "detections",
+            "routes": {
+                "list": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "events": {
+            "endpoint_prefix": "/api/sessions/{session_id}/events",
+            "endpoint_tag": "events",
+            "routes": {
+                "list": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "incidents": {
+            "endpoint_prefix": "/api",
+            "endpoint_tag": "incidents",
+            "routes": {
+                "list_all": {"endpoint_route": "/incidents", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "for_session": {"endpoint_route": "/sessions/{session_id}/incidents", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "get_one": {"endpoint_route": "/incidents/{incident_id}", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "reviews": {
+            "endpoint_prefix": "/api/incidents/{incident_id}/review",
+            "endpoint_tag": "reviews",
+            "routes": {
+                "create": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "reports": {
+            "endpoint_prefix": "/api/incidents/{incident_id}/report",
+            "endpoint_tag": "reports",
+            "routes": {
+                "get": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "frames": {
+            "endpoint_prefix": "/api/runs/{run_id}/frames",
+            "endpoint_tag": "frames",
+            "routes": {
+                "get": {"endpoint_route": "/{frame_number}", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "sources": {
+            "endpoint_prefix": "/api/sources",
+            "endpoint_tag": "sources",
+            "routes": {
+                "create": {"endpoint_route": "", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "list": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "get_one": {"endpoint_route": "/{source_id}", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "delete": {"endpoint_route": "/{source_id}", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "test": {"endpoint_route": "/{source_id}/test", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "live": {
+            "endpoint_prefix": "/api/sessions/{session_id}/live",
+            "endpoint_tag": "live",
+            "routes": {
+                "start": {"endpoint_route": "/start", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "stop": {"endpoint_route": "/stop", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "frame": {"endpoint_route": "/frame", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "status": {"endpoint_route": "/status", "request_limit": 600, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "alerts": {
+            "endpoint_prefix": "/api/alerts",
+            "endpoint_tag": "alerts",
+            "routes": {
+                "list": {"endpoint_route": "", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "ack": {"endpoint_route": "/{alert_id}/ack", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
+        },
+        "auth": {
+            "endpoint_prefix": "/api/auth",
+            "endpoint_tag": "auth",
+            "routes": {
+                "login": {"endpoint_route": "/login", "request_limit": 10, "unit_of_time_for_limit": "m"},
+                "logout": {"endpoint_route": "/logout", "request_limit": 120, "unit_of_time_for_limit": "m"},
+                "me": {"endpoint_route": "/me", "request_limit": 120, "unit_of_time_for_limit": "m"}
+            }
         }
     }
 }

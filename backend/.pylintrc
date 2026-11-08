@@ -11,6 +11,10 @@ disable=
     too-few-public-methods,
     too-many-arguments,
     duplicate-code,
+    unused-argument,
+    too-many-positional-arguments,
+    wrong-import-position,
+    pointless-string-statement,
     redefined-outer-name,
     import-error,
     no-name-in-module,
@@ -23,7 +27,7 @@ reports=no
 score=yes
 
 [FORMAT]
-max-line-length=100
+max-line-length=120
 indent-string='    '
 ignore-long-lines=^\s*(# )?<?https?://\S+>?$
 

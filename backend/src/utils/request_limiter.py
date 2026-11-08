@@ -1,39 +1,18 @@
 """
 #############################################################################
-### Request limiter file
+### Request limiter handler file
 ###
 ### @file request_limiter.py
-### @Sebastian Russo
-### @date: 2025
+### @author Sebastian Russo
+### @date 2026
 #############################################################################
 
-This module contains a method to handle when a user exceeds the x number of 
-allowed requests per x minutes/seconds
+The 429 handler for rate limit hits. It now renders RFC 9457 problem details like
+every other error. The implementation lives in ``problem_details`` so all handlers
+are registered together; this module keeps the template's import path working.
 """
 
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from slowapi.errors import RateLimitExceeded
+#Other files imports
+from src.utils.problem_details import rate_limit_exceeded_handler as rate_limit_handler
 
-from src.utils.custom_logger import log_handler
-
-async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
-    """
-    Handles requests that exceed the allowed rate limit.
-
-    This function is triggered when a client sends too many requests within a given 
-    time frame, as defined by the rate limiting middleware. Usually is X requests 
-    per minute.
-
-    Parameters:
-    request (Request): The incoming HTTP request that triggered the exception.
-    exc (RateLimitExceeded): The exception instance containing rate limit details.
-
-    Returns:
-    JSONResponse: A 429 Too Many Requests response with a message explaining the rate limit.
-    """
-    log_handler.warning(f"Rate limit exceeded for IP: {request.client.host}")
-    return JSONResponse(
-        status_code=429,
-        content={"detail": "Request rate limit exceeded. Please try again later."},
-    )
+__all__ = ["rate_limit_handler"]

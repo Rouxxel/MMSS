@@ -4,87 +4,108 @@
 ###
 ### @file main.py
 ### @author Sebastian Russo
-### @date 2025
+### @date 2026
 #############################################################################
 
-This module initializes the FastAPI backend locally for development.
-It sets up routers, custom logger, rate limiter, and loads environment variables.
+Creates the MMSS FastAPI app: routers, problem+json error handlers, rate limiter
+and startup checks. Run locally with `python main.py` (binds to 127.0.0.1 by default).
 """
 
 #Native imports
-import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 #Third-party imports
 import uvicorn
-from fastapi import FastAPI
-from slowapi.errors import RateLimitExceeded
 from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
 load_dotenv()
 
 #Other files imports
-from src.utils.request_limiter import rate_limit_handler
+from src.core_specs.configuration.config_loader import config_loader
+from src.core_specs.configuration.settings import get_settings
 from src.utils.custom_logger import log_handler
 from src.utils.limiter import limiter
-
-#Json files
-from src.core_specs.configuration.config_loader import config_loader
-from src.core_specs.data.data_loader import data_loader
-
-#Resources imports
-from src.resources.cache.redis_client import close_redis
+from src.utils.problem_details import register_exception_handlers
+from src.utils.secure_file_io import set_allowed_root
 
 #Endpoints imports
-from src.api_endpoints.root_endpoint import router as root_router
-from src.api_endpoints.routers.specific_router_group_1.example_router import router as example_router_1
-from src.api_endpoints.routers.specific_router_group_2.example_router import router as example_router_2
+from src.api_endpoints.routers.alerts_router import router as alerts_router
+from src.api_endpoints.routers.auth_router import router as auth_router
+from src.api_endpoints.routers.detections_router import router as detections_router
+from src.api_endpoints.routers.detectors_router import router as detectors_router
+from src.api_endpoints.routers.events_router import router as events_router
+from src.api_endpoints.routers.frames_router import router as frames_router
+from src.api_endpoints.routers.health_router import router as health_router
+from src.api_endpoints.routers.incidents_router import router as incidents_router
+from src.api_endpoints.routers.live_router import router as live_router
+from src.api_endpoints.routers.reports_router import router as reports_router
+from src.api_endpoints.routers.reviews_router import router as reviews_router
+from src.api_endpoints.routers.runs_router import router as runs_router
+from src.api_endpoints.routers.scenarios_router import router as scenarios_router
+from src.api_endpoints.routers.sessions_router import router as sessions_router
+from src.api_endpoints.routers.sources_router import router as sources_router
+from src.api_endpoints.routers.stats_router import router as stats_router
+from src.api_endpoints.routers.system_router import router as system_router
+from src.api_endpoints.routers.video_router import router as video_router
+from src.api_endpoints.routers.zones_router import router as zones_router
 
 """API APP-----------------------------------------------------------"""
-#Lifespan event manager (startup and shutdown)
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    port = config_loader["network"]["server_port"]
-    log_handler.info(f"REST API Template server starting on port {port}")
+async def lifespan(_app: FastAPI):
+    """Startup checks and shutdown logging."""
+    settings = get_settings()
+    data_dir = Path(settings.data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    set_allowed_root(str(data_dir))
+    if not settings.is_loopback_host:
+        log_handler.warning(
+            "HOST is not a loopback address. MMSS has no authentication by default; "
+            "do not expose it to a network you do not trust."
+        )
+    log_handler.info(f"MMSS API starting on {settings.host}:{settings.server_port}")
     yield
-    close_redis()
-    log_handler.info("REST API Template server shutting down")
+    log_handler.info("MMSS API shutting down")
 
-#Create FastAPI app
+
+def _route_name_as_id(route: APIRoute) -> str:
+    """Use the function name as operationId so generated client names stay stable."""
+    return route.name
+
+
 app = FastAPI(
-    lifespan=lifespan, 
-    title=os.getenv("API_TITLE", "REST API Template"),
-    version=os.getenv("API_VERSION", "1.0.0"),
-    description=os.getenv("API_DESCRIPTION", "A template for building REST APIs with FastAPI")
+    lifespan=lifespan,
+    title="MMSS API",
+    version="0.2.0",
+    description="Multi Model Security System. Decision support for human operators.",
+    openapi_url="/api/openapi.json",
+    docs_url="/api/docs",
+    redoc_url=None,
+    generate_unique_id_function=_route_name_as_id,
 )
 
-"""VARIOUS-----------------------------------------------------------"""
-#Setup rate limiter
 app.state.limiter = limiter
+register_exception_handlers(app)
 
-#Add global exception handler for rate limits
-app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+"""ROUTERS-----------------------------------------------------------"""
+for _router in (
+    health_router, system_router, stats_router, scenarios_router, detectors_router,
+    sessions_router, video_router, zones_router, runs_router, detections_router,
+    events_router, incidents_router, reviews_router, reports_router, frames_router,
+    sources_router, live_router, alerts_router, auth_router,
+):
+    app.include_router(_router)
 
-"""Routers-----------------------------------------------------------"""
-#Root
-app.include_router(root_router)
-
-#Example router (see src/api_endpoints/routers/specific_router_group/example_router.py)
-app.include_router(example_router_1)
-app.include_router(example_router_2)
-
-"""Start server-----------------------------------------------------------"""
+"""START SERVER-----------------------------------------------------------"""
 if __name__ == "__main__":
-    port = config_loader["network"]["server_port"]
-    
+    _settings = get_settings()
+    _network = config_loader["network"]
     uvicorn.run(
-        config_loader["network"]["uvicorn_app_reference"],
-        host=config_loader["network"]["host"],
-        port=config_loader["network"]["server_port"],
-        reload=config_loader["network"]["reload"],
-        workers=config_loader["network"]["workers"],
-        proxy_headers=config_loader["network"]["proxy_headers"]
+        _network["uvicorn_app_reference"],
+        host=_settings.host,
+        port=_settings.server_port,
+        reload=_network["reload"],
+        workers=_network["workers"],
+        proxy_headers=_network["proxy_headers"],
     )
-    
-    log_handler(f"Loaded configuration: \n {config_loader}")
-    log_handler(f"Loaded data: \n {data_loader}")
-    #available at: http://127.0.0.1:8000/docs

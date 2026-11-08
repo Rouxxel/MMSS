@@ -1,0 +1,40 @@
+"""
+#############################################################################
+### Frames router
+###
+### @file frames_router.py
+### @author Sebastian Russo
+### @date 2026
+#############################################################################
+
+Sampled frames of a run, optionally annotated with the box of one track and the
+zone. Frames are always redacted (faces and plates blurred) before they are stored,
+so this endpoint only serves files the redactor wrote.
+"""
+
+#Third-party imports
+from fastapi import APIRouter, Query, Request, Response
+
+#Other files imports
+from src.api_endpoints.routers.shared import ERROR_RESPONSES, binary_response
+from src.models.id_types import RunId
+from src.services import contract_stubs
+from src.utils.limiter import limiter as SlowLimiter
+from src.utils.route_config import limit_for, resource_cfg, route_path
+
+"""API ROUTER-----------------------------------------------------------"""
+cfg = resource_cfg("frames")
+router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]], responses=ERROR_RESPONSES)
+
+
+@router.get(route_path("frames", "get"), response_class=Response,
+            responses=binary_response("image/jpeg", "A redacted sampled frame"))
+@SlowLimiter.limit(limit_for("frames", "get"))
+def get_frame(
+    request: Request, run_id: RunId, frame_number: int,
+    annotated: bool = Query(default=False), track_id: int | None = Query(default=None, ge=0),
+) -> Response:
+    """A sampled frame of the run."""
+    #PHASE 0 PLACEHOLDER: flat gray image, not derived from any video. B2.14 replaces this
+    #with bytes written by the redactor (RedactedFrame + require_redacted).
+    return Response(content=contract_stubs.TINY_JPEG, media_type="image/jpeg")

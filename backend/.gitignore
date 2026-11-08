@@ -32,7 +32,6 @@ tester.py
 .Python
 build/
 develop-eggs/
-@@ -34,188 +16,86 @@ parts/
 sdist/
 var/
 wheels/
@@ -268,6 +267,3 @@ ecs-task-definition-final.json
 trust-policy.json
 apprunner-service.json
 
-# Local test files
-test_*.py
-*_test.py

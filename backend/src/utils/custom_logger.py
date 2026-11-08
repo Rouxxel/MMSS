@@ -82,7 +82,7 @@ if not log_handler.hasHandlers():
         log_handler.addHandler(file_handler)
     log_handler.addHandler(console_handler)
 
-log_handler.info("REST API Template server starting")
+log_handler.info("MMSS backend logger ready")
 if log_file:
     log_handler.warning(f"Current working directory: {os.getcwd()}, Logs are written to "
                         f"'{log_file}'")

@@ -4,7 +4,7 @@ Subtasks live in `documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md`, each with
 
 Skills for each phase are listed in the plan. Read them before starting.
 
-- [ ] 1. Phase 0: Foundation and contract (Nov 7 to 9), subtasks B0.1 to B0.20
+- [x] 1. Phase 0: Foundation and contract (Nov 7 to 9), subtasks B0.1 to B0.20
   - Repo cleanup, Docker and compose, core infrastructure, contract models and stub routers, `contracts/openapi.json`, contract freeze message (M0)
   - Demo: `docker compose up db api` serves `/api/docs` with every endpoint
   - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 12.5_

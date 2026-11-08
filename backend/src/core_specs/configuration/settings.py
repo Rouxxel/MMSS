@@ -1,0 +1,136 @@
+"""
+#############################################################################
+### Environment settings
+###
+### @file settings.py
+### @author Sebastian Russo
+### @date 2026
+#############################################################################
+
+This module reads environment variables (and an optional local ``.env`` file)
+into one typed settings object. Static pipeline defaults and endpoint routing
+stay in ``config_file.json``; anything that differs per machine or holds a
+secret lives here. Secrets are ``SecretStr`` so they never show up in logs.
+"""
+
+#Native imports
+from functools import lru_cache
+from pathlib import Path
+from typing import Optional
+
+#Third-party imports
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#Other files imports
+from src.core_specs.configuration.config_loader import config_loader
+
+"""SETTINGS-----------------------------------------------------------"""
+class Settings(BaseSettings):
+    """
+    Typed view of the process environment.
+
+    Names match the variables listed in ``documentation/technical/TECH_STACK.md``
+    section 5.2. Unknown variables in ``.env`` are ignored on purpose, because the
+    template's ``.env`` carries unrelated keys.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+    )
+
+    # --- server ---
+    host: str = Field(default=config_loader["network"]["host"])
+    server_port: int = Field(default=config_loader["network"]["server_port"])
+    reload: bool = Field(default=config_loader["network"]["reload"])
+    workers: int = Field(default=config_loader["network"]["workers"])
+    api_title: str = "MMSS API"
+    api_description: str = "Multi Model Security System: video intelligence and incident review."
+    rate_limit_enabled: bool = True
+
+    # --- storage and database ---
+    database_url: str = "postgresql+psycopg://mmss:mmss@127.0.0.1:5432/mmss"
+    data_dir: Path = Path("./data")
+
+    # --- limits and defaults ---
+    max_upload_mb: int = 500
+    max_video_seconds: int = 600
+    default_sampling_fps: float = 5.0
+    default_confidence_threshold: float = 0.40
+
+    # --- detection ---
+    detector_model: str = "rfdetr-nano"
+    inference_max_width: int = 960
+    face_model_path: str = "/models/yunet.onnx"
+    plate_model: str = ""
+    plate_fallback: str = "vehicle_lower_band"
+    redaction_padding: float = 0.25
+    redaction_hold_frames: int = 3
+
+    # --- text LLM ---
+    llm_enabled: bool = False
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_api_key: SecretStr = SecretStr("")
+    llm_model: str = ""
+    llm_timeout_seconds: float = 20.0
+
+    # --- vision-language model (off by default) ---
+    vlm_enabled: bool = False
+    vlm_base_url: str = ""
+    vlm_api_key: SecretStr = SecretStr("")
+    vlm_model: str = ""
+    vlm_timeout_seconds: float = 30.0
+    vlm_max_calls_per_minute: int = 6
+
+    # --- alerts ---
+    alert_webhook_url: str = ""
+
+    # --- live mode ---
+    live_enabled: bool = False
+    mmss_access_token: SecretStr = SecretStr("")
+    mmss_secret_key: SecretStr = SecretStr("")
+    max_live_sources: int = 1
+    live_preroll_seconds: int = 10
+    retention_days: int = 7
+
+    # --- misc ---
+    cors_origins: str = "http://localhost:3000"
+    log_level: str = "INFO"
+
+    @property
+    def is_loopback_host(self) -> bool:
+        """True when the API listens only on the local machine."""
+        return self.host in {"127.0.0.1", "localhost", "::1"}
+
+    @property
+    def live_ready(self) -> bool:
+        """Live mode needs the flag, an access token, and a secret key (all set)."""
+        return bool(
+            self.live_enabled
+            and self.mmss_access_token.get_secret_value()
+            and self.mmss_secret_key.get_secret_value()
+        )
+
+    @property
+    def webhook_configured(self) -> bool:
+        """Only a flag is ever exposed to the API, never the URL."""
+        return bool(self.alert_webhook_url.strip())
+
+    @property
+    def llm_model_or_none(self) -> Optional[str]:
+        return self.llm_model or None
+
+    @property
+    def vlm_model_or_none(self) -> Optional[str]:
+        return self.vlm_model or None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the cached settings object. Tests call ``get_settings.cache_clear()``."""
+    return Settings()
+
+
+"""STATIC DEFAULTS-----------------------------------------------------------"""
+#Fixed pipeline constants and limits from config_file.json ("mmss" section)
+mmss_config: dict = config_loader["mmss"]

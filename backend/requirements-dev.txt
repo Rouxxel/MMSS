@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.2.0
+hypothesis==6.170.15
+pytest-cov==7.1.0
+httpx==0.28.1
+pylint==4.1.3
