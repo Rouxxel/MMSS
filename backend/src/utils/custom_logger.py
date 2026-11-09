@@ -108,7 +108,7 @@ def shutdown_logger():
     except Exception as e:
         sys.stderr.write(f"Error during logger shutdown: {e}\n")
 
-#Example usage
+#Usage
 """
 from src.utils.custom_logger import log_handler
 

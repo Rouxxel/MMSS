@@ -45,7 +45,7 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | `backend/**`, `config/detector_bank.json` | Backend | Never edits |
 | `contracts/openapi.json` (generated) | Backend | Reads only |
 | `scenarios/*.json`, `sample-videos/README.md` | Backend | Reads only |
-| Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Asks for changes |
+| Root `docker-compose.yml`, root `.gitignore`, `backend/.env.example` | Backend | Asks for changes |
 | `.kiro/steering/*`, `.kiro/specs/mmss-backend/`, backend hooks, backend skills | Backend | Proposes edits in chat |
 | `documentation/technical/*`, `documentation/quality/*`, root `AGENTS.md` | Backend | Sends notes |
 | `ml/**` (datasets manifest, training, evaluation, model cards) | Model track owner. Suggested: Frontend, to be confirmed (PRD OQ-7). Until confirmed: Backend. | |
@@ -121,7 +121,7 @@ Goal: the repo is clean, the stack starts, and every endpoint exists with its fi
 - [x] B0.3 Delete the example routers, `example_item_service.py`, and `models_example.py`. Remove Redis (`root_endpoint.py`, `main.py`, `src/resources/cache/`, requirements).
 - [x] B0.4 Move health to `/api/health`. Add a `HOST` env override that defaults to `127.0.0.1`.
 - [x] B0.5 Update `backend/DOCKERFILE`: health check at `/api/health`, run `alembic upgrade head` before the API starts, create `/data` owned by `appuser`.
-- [x] B0.6 Write root `docker-compose.yml` (`db`, `api`, ports on `127.0.0.1`, volumes `mmss-db` and `mmss-data`; `worker` and `web` commented until ready) and root `.env.example` with every variable in TECH_STACK section 5.2.
+- [x] B0.6 Write root `docker-compose.yml` (`db`, `api`, ports on `127.0.0.1`, volumes `mmss-db` and `mmss-data`; `worker` and `web` commented until ready) and `backend/.env.example` with every variable in TECH_STACK section 5.2 (the backend owns its environment file; there is no root `.env.example`).
 - [x] B0.7 Create `requirements.txt` (pinned) and `requirements-dev.txt`. Add `pytest.ini` with markers `slow` and `llm`.
 - [x] B0.8 Test: `/api/health` returns 200 with `status: ok`.
 
@@ -247,18 +247,18 @@ Goal: gate G1. The complete zone demo works with and without the text LLM.
 
 Goal: animals, weapon-like candidates, fire, smoke, and hazard labels with host objects, each enabled only with measured metrics. Pure logic is tested with scripted detections first, so this phase does not wait for weights.
 
-- [ ] B5.0 **Decision OD-1:** confirm RF-DETR (MIT) or Ultralytics YOLO (AGPL-3.0). If YOLO, change `LICENSE` and the adapter before continuing.
-- [ ] B5.1 Finish the class registry and validators. Faces and plates cannot be created as detections.
-- [ ] B5.2 `perception/confirmation.py`: k-of-m confirmation and clear logic (pure). Candidate events `candidate_detected` and `candidate_cleared`. P-16.
-- [ ] B5.3 Animal group from `general`. Zones can list `animal`. Rule `animal_presence`. Scenario S-11.
-- [ ] B5.4 `weapons` adapter. Reports availability from installed weights. Person-gated crop mode (crop, upscale, detect).
-- [ ] B5.5 `hazards` adapter (fire, smoke), every 2nd sampled frame.
-- [ ] B5.6 `signs` adapter (hazard labels and host objects), about every 5 seconds, static-group deduplication by overlap.
-- [ ] B5.7 `perception/association.py`: hazard label to host (at least 60% inside, highest share wins) and weapon-like overlap with a person track. P-17. Scenarios S-17 and S-18.
-- [ ] B5.8 Incident rules `weapon_candidate`, `fire_or_smoke`, `hazard_label`, `animal_presence`. Generalize the dedup key. Fixed title templates.
-- [ ] B5.9 Full `policy-v2` (P-1 to P-11). Risk agent update. Vision agent candidate signals. Behavior and Investigator candidate patterns and evidence rules. P-18.
-- [ ] B5.10 Wording tests: titles, templates, and prompts contain no prohibited term. Run the `mmss-safety-review` checklist.
-- [ ] B5.11 Scripted scenarios S-12 to S-18 with `FakeDetector` (no verification yet).
+- [x] B5.0 **Decision OD-1:** confirm RF-DETR (MIT) or Ultralytics YOLO (AGPL-3.0). If YOLO, change `LICENSE` and the adapter before continuing.
+- [x] B5.1 Finish the class registry and validators. Faces and plates cannot be created as detections.
+- [x] B5.2 `perception/confirmation.py`: k-of-m confirmation and clear logic (pure). Candidate events `candidate_detected` and `candidate_cleared`. P-16.
+- [x] B5.3 Animal group from `general`. Zones can list `animal`. Rule `animal_presence`. Scenario S-11.
+- [x] B5.4 `weapons` adapter. Reports availability from installed weights. Person-gated crop mode (crop, upscale, detect).
+- [x] B5.5 `hazards` adapter (fire, smoke), every 2nd sampled frame.
+- [x] B5.6 `signs` adapter (hazard labels and host objects), about every 5 seconds, static-group deduplication by overlap.
+- [x] B5.7 `perception/association.py`: hazard label to host (at least 60% inside, highest share wins) and weapon-like overlap with a person track. P-17. Scenarios S-17 and S-18.
+- [x] B5.8 Incident rules `weapon_candidate`, `fire_or_smoke`, `hazard_label`, `animal_presence`. Generalize the dedup key. Fixed title templates.
+- [x] B5.9 Full `policy-v2` (P-1 to P-11). Risk agent update. Vision agent candidate signals. Behavior and Investigator candidate patterns and evidence rules. P-18.
+- [x] B5.10 Wording tests: titles, templates, and prompts contain no prohibited term. Run the `mmss-safety-review` checklist.
+- [x] B5.11 Scripted scenarios S-12 to S-18 with `FakeDetector` (no verification yet). Done for S-13, S-16, S-17, S-18 and the weapon-like candidate near a person; S-12, S-14 and S-15 need the verification of Phase 6.
 - [ ] B5.12 For each real adapter: obtain weights from the model track, run `ml/eval`, record precision, recall, and false alarms per hour. Enable an adapter in `detector_bank.json` only with metrics. Others stay unavailable.
 - [ ] B5.13 Re-benchmark with all enabled adapters. Tune schedules and sampling. Record the table.
 

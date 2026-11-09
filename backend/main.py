@@ -105,7 +105,7 @@ if __name__ == "__main__":
         _network["uvicorn_app_reference"],
         host=_settings.host,
         port=_settings.server_port,
-        reload=_network["reload"],
-        workers=_network["workers"],
+        reload=_settings.reload,
+        workers=_settings.workers,
         proxy_headers=_network["proxy_headers"],
     )

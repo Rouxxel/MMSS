@@ -113,7 +113,7 @@ MMSS processes video with local computer vision, converts detections into events
 ```bash
 git clone https://github.com/peresramirez/MMSS.git
 cd MMSS
-cp .env.example .env          # review values; never commit .env
+cp backend/.env.example backend/.env   # review values; never commit .env
 docker compose up --build db api worker
 ```
 
@@ -140,7 +140,7 @@ A sample scenario lives in [`scenarios/warehouse-demo.json`](scenarios/warehouse
 
 ## Configuration
 
-Copy [`.env.example`](.env.example) to `.env`. Common settings:
+Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. Common settings:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -178,8 +178,7 @@ MMSS/
 ├── scenarios/        Demo scenario definitions
 ├── documentation/    Product, technical, quality, and planning docs
 ├── AGENTS.md         Runtime agents, orchestrator, LLM guardrails
-├── docker-compose.yml
-└── .env.example
+└── docker-compose.yml
 ```
 
 ---

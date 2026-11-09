@@ -33,6 +33,9 @@ class Detection:
     object_group: ObjectGroup
     source_detector: str
     track_id: Optional[int] = None
+    #Position facts added by association (see perception/association.py). Never statements about a person.
+    attached_to: Optional[dict] = None
+    overlaps_track_id: Optional[int] = None
 
     def with_track(self, track_id: Optional[int]) -> "Detection":
         """Copy with a track ID."""
@@ -49,8 +52,9 @@ class Detector(Protocol):
     available: bool
     reason: Optional[str]
 
-    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float) -> list[Detection]:
-        """Detect objects. Boxes are in the image's pixel coordinates."""
+    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float,
+               person_boxes: Optional[list[PixelBox]] = None) -> list[Detection]:
+        """Detect objects. Boxes are in the image's pixel coordinates. `person_boxes` enable person-gated crops."""
 
 
 class Tracker(Protocol):

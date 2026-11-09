@@ -25,6 +25,7 @@ import numpy as np
 from src.core_specs.configuration.settings import get_settings
 from src.models.enums import ObjectGroup
 from src.perception.rfdetr_adapter import RFDetrCocoAdapter
+from src.perception.specialist_adapter import SpecialistAdapter
 from src.perception.types import Detection, Detector
 from src.redaction.types import PixelBox
 
@@ -56,12 +57,17 @@ class DetectorBank:
     def __init__(self, adapters: list[Detector]):
         self.adapters = adapters
 
+    def groups_run(self, sample_index: int) -> set[str]:
+        """Object groups whose detector runs on this sample (used so scheduled groups are counted fairly)."""
+        return {g.value for a in self.adapters if a.available and sample_index % a.every_n_frames == 0
+                for g in a.groups}
+
     def _run(self, adapters: list[Detector], image: np.ndarray, sample_index: int, frame_number: int,
-             min_confidence: float) -> list[Detection]:
+             min_confidence: float, person_boxes: Optional[list[PixelBox]] = None) -> list[Detection]:
         out: list[Detection] = []
         for adapter in adapters:
             if adapter.available and sample_index % adapter.every_n_frames == 0:
-                out.extend(adapter.detect(image, frame_number, min_confidence))
+                out.extend(adapter.detect(image, frame_number, min_confidence, person_boxes=person_boxes))
         return out
 
     def detect_raw(self, raw_image: np.ndarray, sample_index: int, frame_number: int,
@@ -71,10 +77,10 @@ class DetectorBank:
                          frame_number, min_confidence)
 
     def detect_redacted(self, redacted_image: np.ndarray, sample_index: int, frame_number: int,
-                        min_confidence: float) -> list[Detection]:
+                        min_confidence: float, person_boxes: Optional[list[PixelBox]] = None) -> list[Detection]:
         """Run all other adapters on the redacted frame."""
         return self._run([a for a in self.adapters if a.name != RAW_DETECTOR], redacted_image, sample_index,
-                         frame_number, min_confidence)
+                         frame_number, min_confidence, person_boxes)
 
     @staticmethod
     def merge(detections: list[Detection], default_threshold: float,
@@ -102,6 +108,13 @@ def build_bank(only: Optional[list[str]] = None) -> DetectorBank:
         if only is not None and entry["name"] not in only:
             continue
         groups = [ObjectGroup(g) for g in entry["groups"]]
+        if entry.get("adapter") == "rfdetr_finetuned":
+            adapters.append(SpecialistAdapter(
+                name=entry["name"], model=entry["model"], weights_path=Path(settings.models_dir) / entry["weights"],
+                classes_path=Path(settings.models_dir) / entry["classes"], class_to_group=entry["class_to_group"],
+                every_n_frames=int(entry.get("every_n_frames", 1)), inference_max_width=settings.inference_max_width,
+                person_gated=bool(entry.get("person_gated", False)),
+            ))
         if entry.get("adapter") == "rfdetr_coco":
             adapters.append(RFDetrCocoAdapter(
                 name=entry["name"], model=entry["model"], weights_path=Path(settings.models_dir) / entry["weights"],

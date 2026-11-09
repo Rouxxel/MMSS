@@ -36,14 +36,14 @@ PROVENANCE_LABEL = {
 }
 
 
-def merge_uncertainties(*groups: list[str]) -> list[str]:
-    """Union of all uncertainties in order, deduplicated, plus the fixed authorization statement last."""
+def merge_uncertainties(*groups: list[str], fixed: str = AUTHORIZATION_UNCERTAINTY) -> list[str]:
+    """Union of all uncertainties in order, deduplicated, plus the fixed statement for the incident kind last."""
     seen: list[str] = []
     for group in groups:
         for text in group:
-            if text not in seen and text != AUTHORIZATION_UNCERTAINTY:
+            if text not in seen and text != fixed:
                 seen.append(text)
-    seen.append(AUTHORIZATION_UNCERTAINTY)
+    seen.append(fixed)
     return seen
 
 

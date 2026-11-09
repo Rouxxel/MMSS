@@ -48,6 +48,10 @@ def select_evidence(
             chosen.append((frame, caption))
 
     by_type = {e.event_type: e for e in incident_events}
+    if "candidate_detected" in by_type:
+        add(by_type["candidate_detected"].frame_number, "Candidate detected")
+    if "candidate_cleared" in by_type:
+        add(by_type["candidate_cleared"].frame_number, "Last observed")
     if "zone_entry" in by_type:
         add(by_type["zone_entry"].frame_number, "Zone entry")
     if "zone_dwell_threshold_exceeded" in by_type:

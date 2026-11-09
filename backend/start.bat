@@ -1,65 +1,65 @@
 @echo off
-REM REST API Template - Development Startup Script (Windows)
+REM MMSS backend - local development setup and start (Windows).
+REM Run from backend\. Docker Compose is the recommended way to run the whole stack;
+REM this script is for working on the backend code directly.
 
-echo 🚀 REST API Template - Development Setup
-echo ========================================
+echo MMSS backend - local development
+echo ================================
 
-REM Check if Python is installed
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo ❌ Python is not installed. Please install Python 3.8+ and try again.
+    echo Python is not installed. MMSS needs Python 3.12.
     pause
     exit /b 1
 )
-
-echo ✅ Python found
 python --version
 
-REM Check if virtual environment exists
 if not exist "venv" (
-    echo 📦 Creating virtual environment...
+    echo Creating virtual environment...
     python -m venv venv
-    echo ✅ Virtual environment created
 )
-
-REM Activate virtual environment
-echo 🔧 Activating virtual environment...
 call venv\Scripts\activate.bat
 
-REM Install dependencies
-echo 📥 Installing dependencies...
-pip install -r requirements.txt
+echo Installing dependencies (CPU-only PyTorch, this can take a while)...
+pip install -r requirements-dev.txt
 
-REM Check if .env.local exists, if not copy from .env
-if not exist ".env.local" (
-    echo ⚙️  Creating .env.local from template...
-    copy .env .env.local
-    echo ✅ .env.local created - please update with your configuration
+if not exist ".env" (
+    echo Creating .env from .env.example - review the values before running.
+    copy .env.example .env
 )
 
-REM Create logs directory if it doesn't exist
 if not exist "logs" mkdir logs
+if not exist "data" mkdir data
+if not exist "models" mkdir models
+
+if not exist "models\yunet.onnx" (
+    echo Downloading the face model used for redaction...
+    python scripts\download_weights.py --dest models
+)
+if not exist "models\rf-detr-nano.pth" (
+    echo Downloading the person detector, about 370 MB...
+    python scripts\download_weights.py --dest models --detector
+)
 
 echo.
-echo 🎯 Setup complete! Choose how to run:
-echo 1. Development mode (with reload)
-echo 2. Production mode
-echo 3. Docker mode
-echo.
-set /p choice="Enter choice (1-3): "
+echo What do you want to start?
+echo 1. API (python main.py)
+echo 2. Worker (python worker.py)
+echo 3. Tests (pytest)
+echo 4. Whole stack with Docker Compose (from the repository root)
+set /p choice="Enter choice (1-4): "
 
 if "%choice%"=="1" (
-    echo 🔄 Starting in development mode with hot reload...
-    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-) else if "%choice%"=="2" (
-    echo 🚀 Starting in production mode...
     python main.py
+) else if "%choice%"=="2" (
+    python worker.py
 ) else if "%choice%"=="3" (
-    echo 🐳 Starting with Docker...
-    docker-compose up --build
+    python -m pytest -q
+) else if "%choice%"=="4" (
+    pushd ..
+    docker compose up --build db api worker
+    popd
 ) else (
-    echo ❌ Invalid choice. Starting in development mode...
-    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    echo Invalid choice.
 )
-
 pause

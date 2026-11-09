@@ -89,7 +89,7 @@ If an OpenCV or PyTorch import fails with a missing shared library, add the spec
 
 ## Environment
 
-- Root `.env.example` lists every variable with safe defaults and no secrets. `.env` is ignored by git (root `.gitignore` already has it).
+- `backend/.env.example` lists every backend variable with safe defaults and no secrets. `backend/.env` is ignored by git. The frontend keeps its own `frontend/.env.local.example` if it needs one. There is no root `.env.example`.
 - `LLM_ENABLED=false` by default. `LLM_API_KEY` stays empty in the example file.
 - Compose reads `.env` for `${VAR}` substitution and `env_file:` passes it to containers. Do not put real keys in `docker-compose.yml`.
 - `DATA_DIR=/data` inside containers.
@@ -125,7 +125,7 @@ docker compose down -v                        stop and delete data (videos, data
 ## v0.2 additions
 
 - **Worker** needs the face model and detector weights in the image (`scripts/download_weights.py`, SHA-256 checked). Add the model directory (for example `/models`) to the image and set `FACE_MODEL_PATH`.
-- **Environment:** the new variables are in TECH_STACK section 5.2. `.env.example` lists them with safe defaults: `LIVE_ENABLED=false`, `VLM_ENABLED=false`, empty `ALERT_WEBHOOK_URL`, empty `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY`, `RETENTION_DAYS=7`. Never commit real values.
+- **Environment:** the new variables are in TECH_STACK section 5.2. `backend/.env.example` lists them with safe defaults: `LIVE_ENABLED=false`, `VLM_ENABLED=false`, empty `ALERT_WEBHOOK_URL`, empty `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY`, `RETENTION_DAYS=7`. Never commit real values.
 - **Live profile:** services `rtsp-sim` (MediaMTX) and `rtsp-feed` (FFmpeg looping a clip into it) behind `profiles: ["dev"]`, started with `docker compose --profile dev up`. Pin image tags. Publish ports on `127.0.0.1` only.
 - **Camera access from containers:** the worker must reach the camera network. On Docker Desktop for Windows or macOS, containers reach LAN IPs through the host network stack, but multicast discovery does not work (and we do not use discovery). If the camera is not reachable, test with the host's IP and check the firewall.
 - **Webhook and models:** outbound calls leave the worker container. No new published ports are needed.

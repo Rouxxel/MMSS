@@ -1,6 +1,8 @@
 # MMSS local stack. All published ports bind to 127.0.0.1 only (no authentication in the MVP).
-# Start:  docker compose up --build db api
+# Start:  docker compose up --build db api worker      (API on http://127.0.0.1:8080)
 # Tests:  docker compose --profile test up -d db-test
+# Settings: copy backend/.env.example to backend/.env. To change the database password use
+#           docker compose --env-file backend/.env up ...   (POSTGRES_PASSWORD)
 
 services:
   db:
@@ -21,12 +23,17 @@ services:
     build:
       context: ./backend
       dockerfile: DOCKERFILE
+    # Settings come from backend/.env when it exists (copy backend/.env.example). Values below are
+    # container-specific and win over the file, so local paths in backend/.env cannot break the container.
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       HOST: 0.0.0.0
       DATABASE_URL: postgresql+psycopg://mmss:${POSTGRES_PASSWORD:-mmss}@db:5432/mmss
       DATA_DIR: /data
-      LLM_ENABLED: ${LLM_ENABLED:-false}
-      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      MODELS_DIR: /models
+      FACE_MODEL_PATH: /models/yunet.onnx
       SCENARIOS_DIR: /scenarios
     ports:
       - "127.0.0.1:8080:8000"
@@ -47,17 +54,25 @@ services:
       context: ./backend
       dockerfile: DOCKERFILE
     command: ["python", "worker.py"]
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://mmss:${POSTGRES_PASSWORD:-mmss}@db:5432/mmss
       DATA_DIR: /data
-      INFERENCE_MAX_WIDTH: ${INFERENCE_MAX_WIDTH:-640}
-      LLM_ENABLED: ${LLM_ENABLED:-false}
-      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      MODELS_DIR: /models
+      FACE_MODEL_PATH: /models/yunet.onnx
     volumes:
       - mmss-data:/data
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      # The worker serves no HTTP port, so the image's curl check does not apply: check that PID 1 is the worker
+      test: ["CMD-SHELL", "grep -qa worker.py /proc/1/cmdline || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
   # web:      added by the frontend owner
 
   db-test:

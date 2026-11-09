@@ -18,6 +18,14 @@ from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
+#Neutral names of candidate object groups (a detector label about an object, never about a person)
+OBJECT_PHRASES = {
+    "firearm_candidate": "firearm-like object", "bladed_candidate": "bladed object",
+    "blunt_candidate": "blunt object", "fire": "flame-like region", "smoke": "smoke-like region",
+    "hazard_label": "hazard label", "animal": "animal",
+}
+
+
 def format_time(seconds: float) -> str:
     """Display time `mm:ss.s`, or `h:mm:ss.s` from one hour on."""
     tenths = int(round(max(seconds, 0.0) * 10))
@@ -48,6 +56,8 @@ class EventView(View):
     zone_name: Optional[str] = None
     confidence: float
     attributes: dict[str, Any] = Field(default_factory=dict)
+    object_type: Optional[str] = None
+    class_name: Optional[str] = None
 
 
 class RuleView(View):
@@ -57,6 +67,11 @@ class RuleView(View):
     zone_name: Optional[str] = None
     threshold_seconds: Optional[float] = None
     measured_seconds: Optional[float] = None
+    #Candidate rules
+    object_group: Optional[str] = None
+    class_name: Optional[str] = None
+    peak_confidence: Optional[float] = None
+    confirmations: Optional[int] = None
 
 
 class FrameSample(View):
@@ -67,3 +82,5 @@ class FrameSample(View):
     observed: bool
     confidence: Optional[float] = None
     boundary_distance: Optional[float] = None  #Normalized distance of the anchor to the zone edge
+    box_height: Optional[float] = None  #Pixels (candidate incidents)
+    box_height: Optional[float] = None  #Pixels (candidate incidents)

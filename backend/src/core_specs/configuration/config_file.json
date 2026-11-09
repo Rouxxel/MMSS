@@ -1,17 +1,8 @@
 {
-    "defaults": {
-        "general_data_path": "src/core_specs/data/general_data.json"
-    },
-
     "logging": {
         "logging_level": "debug",
         "dir_name": "logs",
         "log_file_name": "mmss_bcknd"
-    },
-
-    "email_validation": {
-        "allowed_providers": ["gmail", "outlook", "yahoo", "hotmail", "icloud", "protonmail", "aol", "zoho", "gmx", "mail"],
-        "allowed_tlds": ["com", "org", "net", "co", "io", "edu", "gov"]
     },
 
     "network": {

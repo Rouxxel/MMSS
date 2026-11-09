@@ -37,6 +37,8 @@ from src.utils.ids import new_id
 from src.utils.problem_details import MmssError
 
 ACTIVE_STATUSES = ("queued", "processing", "investigating")
+#Weapon-like candidates start with stricter thresholds than people: a wrong candidate costs an operator's time
+DEFAULT_THRESHOLDS = {"firearm_candidate": 0.55, "bladed_candidate": 0.6, "blunt_candidate": 0.6}
 
 
 def _detector_bank(requested: Optional[list[str]]) -> list[DetectorBankEntry]:
@@ -60,7 +62,7 @@ def build_config(db: DbSession, session_id: str, body: Optional[AnalyzeRequest],
         sampling_fps=sampling,
         confidence_threshold=body.confidence_threshold
         if body.confidence_threshold is not None else settings.default_confidence_threshold,
-        thresholds=body.thresholds or {},
+        thresholds={**DEFAULT_THRESHOLDS, **(body.thresholds or {})},
         entry_confirm_frames=pipeline["entry_confirm_frames"],
         exit_confirm_frames=pipeline["exit_confirm_frames"],
         track_lost_timeout_seconds=pipeline["track_lost_timeout_seconds"],

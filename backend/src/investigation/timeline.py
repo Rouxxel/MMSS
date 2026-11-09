@@ -14,7 +14,7 @@ type. The timeline is deterministic: no model writes or changes it.
 #Native imports
 from typing import Optional
 
-from src.investigation.views import EventView, format_time
+from src.investigation.views import OBJECT_PHRASES, EventView, format_time
 
 BEFORE_ENTRY_SECONDS = 30.0  #track_started is included when it is within 30 s before the entry
 AFTER_EXIT_SECONDS = 10.0    #track_ended is included when it is within 10 s after the exit
@@ -40,6 +40,14 @@ def describe(event: EventView) -> str:
         if reason == "video_end":
             return f"The video ended while anonymous track #{event.track_id} was still in {zone} ({dwell:.1f} s)."
         return f"{track} left {zone} after {dwell:.1f} s."
+    if kind == "candidate_detected":
+        phrase = OBJECT_PHRASES.get(event.object_type or "", "object")
+        return f"A possible {phrase} was detected (confidence {event.confidence:.2f})."
+    if kind == "candidate_cleared":
+        phrase = OBJECT_PHRASES.get(event.object_type or "", "object")
+        if attrs.get("reason") == "run_ended":
+            return f"The video ended while the {phrase} was still detected."
+        return f"The {phrase} was no longer detected."
     if kind == "track_ended":
         if attrs.get("reason") == "video_end":
             return f"{track} was still present when the video ended."
@@ -59,7 +67,8 @@ def build_timeline(incident_events: list[EventView], track_events: list[EventVie
             selected[event.event_id] = event
         if event.event_type == "track_ended" and 0 <= event.timestamp - exit_ <= AFTER_EXIT_SECONDS:
             selected[event.event_id] = event
-    order = {"track_started": 0, "zone_entry": 1, "zone_dwell_threshold_exceeded": 2, "zone_exit": 3, "track_ended": 4}
+    order = {"track_started": 0, "candidate_detected": 1, "zone_entry": 1, "zone_dwell_threshold_exceeded": 2,
+             "zone_exit": 3, "candidate_cleared": 3, "track_ended": 4}
     ordered = sorted(selected.values(), key=lambda e: (round(e.timestamp, 3), order.get(e.event_type, 9), e.event_id))
     return [(e, describe(e)) for e in ordered]
 

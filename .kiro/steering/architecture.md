@@ -74,7 +74,7 @@ Two people push directly to `main`. File ownership prevents clashes. Never edit 
 | `backend/**` | Backend (Sebastian) |
 | `contracts/openapi.json` (generated) | Backend |
 | `scenarios/*.json`, `sample-videos/README.md` | Backend |
-| Root `docker-compose.yml`, root `.env.example`, root `.gitignore`, `config/detector_bank.json` | Backend |
+| Root `docker-compose.yml`, root `.gitignore`, `backend/.env.example`, `config/detector_bank.json` | Backend |
 | `.kiro/steering/*` | Backend (partner proposes edits) |
 | `.kiro/specs/mmss-backend/`, backend hooks (`backend-tests`, `contract-sync`) | Backend |
 | `.kiro/skills/` backend skills: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose` | Backend |

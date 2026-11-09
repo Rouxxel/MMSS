@@ -21,6 +21,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.agents import templates
+from src.agents.candidates import is_candidate, phrase
 from src.agents.contexts import RiskContext
 from src.agents.narrative import narrate
 from src.incidents.policy import priority_for
@@ -51,7 +52,10 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
     )
     try:
         rule = next((r for r in context.rules if r.rule_id == "prolonged_presence"), context.rules[0])
-        priority, policy_id = priority_for(rule.rule_id, measured=rule.measured_seconds, threshold=rule.threshold_seconds)
+        priority, policy_id = priority_for(
+            rule.rule_id, measured=rule.measured_seconds, threshold=rule.threshold_seconds,
+            detector_confidence=rule.peak_confidence or 0.0, label_class=rule.class_name,
+        )
         insufficient = []
         if context.evidence_quality in ("limited", "poor"):
             insufficient.append(f"Evidence quality is {context.evidence_quality}.")
@@ -60,8 +64,12 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
         if context.vision_failed:
             insufficient.append("The vision analysis step did not complete.")
         zone = rule.zone_name or "the configured zone"
-        template_text = (templates.RISK_PROLONGED if rule.rule_id == "prolonged_presence" else templates.RISK_ENTRY).format(
+        template = (templates.RISK_PROLONGED if rule.rule_id == "prolonged_presence" else templates.RISK_ENTRY)
+        if is_candidate(context.rules):
+            template = templates.RISK_CANDIDATE
+        template_text = template.format(
             priority=priority, policy_id=policy_id, zone=zone,
+            phrase=phrase(rule), confidence=f"{rule.peak_confidence or 0:.2f}",
             measured=f"{rule.measured_seconds:.1f}" if rule.measured_seconds is not None else "",
             threshold=f"{rule.threshold_seconds:.1f}" if rule.threshold_seconds is not None else "",
         )

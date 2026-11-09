@@ -37,7 +37,8 @@ class FakeDetector:
         self.available = True
         self.reason: Optional[str] = None
 
-    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float) -> list[Detection]:
+    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float,
+               person_boxes: Optional[list[PixelBox]] = None) -> list[Detection]:
         out = []
         for entry in self._script.get(frame_number, []):
             conf = float(entry.get("confidence", 0.9))

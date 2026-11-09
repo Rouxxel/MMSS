@@ -169,6 +169,9 @@ Definitions:
 - **Dwell crossed during an exit (gap G-2, resolved):** if the threshold is reached while the machine is `ExitingPending`, the dwell event is held. It is emitted if the track returns to `Inside`, or if the exit is confirmed at a time not earlier than the held time (the dwell time then equals the exit time and sorts before the exit). Otherwise it is dropped, because the stay ended before the threshold.
 - **Event numbering (gap G-1, resolved):** entries, exits and lost-track exits are discovered after the frames they refer to. The emitter holds events back and releases an event only when its timestamp is strictly below a watermark: the minimum of the current frame time, the start of every pending entry or exit run, and the last-seen time of every track that is unseen but not yet declared lost. Sequence numbers are assigned at release, in the order `(timestamp, event type order, track_id, zone_id)`, so `sequence` order equals sort order (INV-2) and `after_sequence` polling never misses a late event. Events appear about one sampled frame late. At the end of the run everything is released.
 - **Anonymous track IDs:** the tracker never reuses an ID within a run. IDs from the per-group trackers are mapped to run-wide sequential numbers (1, 2, 3, ...).
+- **Candidate events (B5):** a candidate (weapon-like object, fire, smoke, hazard label, animal) is confirmed when it was seen in `k` of the last `m` evaluated frames (defaults 3 of 5). `candidate_detected` is stamped with the frame that reached `k`; `candidate_cleared` is stamped with the last time the candidate was seen, after it was absent for `clear_after_seconds` (or at the end of the run, reason `run_ended`). They go through the same hold-back emitter, and the watermark also covers the last-seen time of every confirmed candidate that is not seen now.
+- **Scheduled detectors:** a group is counted only on the sampled frames where its detector ran (`every_n_frames`). A sign detector that runs every 25 frames is therefore confirmed after three of its own runs and is not cleared between runs. The candidate key is `group:track_id` for moving groups and `group:class:cell` (the normalized center on a 20 by 20 grid) for static ones.
+- **Association:** a hazard label is attached to the host object it sits on when at least 60% of the label is inside the host (the largest share wins). A weapon-like candidate records `overlaps_track_id` when its box overlaps a person box. Both are position facts. Reports say "overlapping the box of anonymous track #N", never "held by" or "carried by".
 
 ### 5.3 Incident rules
 
@@ -458,7 +461,6 @@ MMSS/
     warehouse-demo.json       zone and rule presets
   documentation/              product/ technical/ quality/ plans/
   docker-compose.yml
-  .env.example
   LICENSE
   README.md
 ```

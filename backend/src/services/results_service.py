@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session as DbSession
 #Other files imports
 from src.core_specs.configuration.settings import mmss_config
 from src.models.common import BoundingBox, VideoSize
-from src.models.detection import DetectionFrame, DetectionItem, DetectionsResponse
+from src.models.detection import AttachedTo, DetectionFrame, DetectionItem, DetectionsResponse
 from src.models.enums import EventType, ObjectGroup
 from src.models.event import Event, EventList
 from src.models.incident import (
@@ -78,6 +78,7 @@ def list_detections(
                 bounding_box=BoundingBox(x1=row.x1, y1=row.y1, x2=row.x2, y2=row.y2),
                 track_id=row.track_id, source_detector=row.source_detector,
                 overlaps_track_id=row.overlaps_track_id,
+                attached_to=AttachedTo.model_validate(row.attached_to) if row.attached_to else None,
             ))
     return DetectionsResponse(
         run_id=run.run_id, sampling_fps=float(run.config["sampling_fps"]),

@@ -22,10 +22,23 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 PURE_PACKAGES = ["zones", "events", "incidents", "investigation"]
 FORBIDDEN_PREFIXES = (
     "src.llm", "src.agents", "src.orchestration", "src.resources", "src.services", "src.api_endpoints",
-    "src.jobs", "src.pipeline", "src.video", "src.perception", "src.redaction",
+    "src.jobs", "src.pipeline", "src.video", "src.perception", "src.redaction",  #Except ALLOWED_PURE below
     "cv2", "sqlalchemy", "fastapi", "starlette", "requests", "httpx", "psycopg", "torch", "rfdetr", "openai",
     "socket", "subprocess",
 )
+
+
+#Pure modules that live in perception/ (plan B5.2, B5.7) but may be used by the pure packages
+ALLOWED_PURE = {"src.perception.confirmation", "src.perception.association"}
+PURE_PERCEPTION_MODULES = ["confirmation.py", "association.py"]
+
+
+@pytest.mark.parametrize("module", PURE_PERCEPTION_MODULES)
+def test_pure_perception_modules_import_only_pure_code(module):
+    """confirmation.py and association.py do no I/O and import no models, OpenCV or framework code."""
+    names = imported_modules(SRC / "perception" / module)
+    assert not {n for n in names if n.startswith(FORBIDDEN_PREFIXES) and n not in ALLOWED_PURE
+                and n != "src.redaction.types"}, names  #PixelBox is a plain dataclass
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -44,6 +57,8 @@ def test_pure_packages_have_no_forbidden_imports(package):
     offenders = []
     for path in (SRC / package).rglob("*.py"):
         for name in imported_modules(path):
+            if name in ALLOWED_PURE:
+                continue
             if name.startswith(FORBIDDEN_PREFIXES):
                 offenders.append(f"{path.relative_to(SRC)} imports {name}")
     assert offenders == []

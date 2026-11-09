@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from src.agents import templates
+from src.agents.candidates import is_candidate, vision_signals
 from src.agents.contexts import VisionContext
 from src.investigation.evidence import longest_gap
 from src.investigation.views import format_time
@@ -64,6 +65,8 @@ def analyze(context: VisionContext) -> dict[str, Any]:
         uncertainties.append(templates.UNCERTAINTY_LOW_CONFIDENCE.format(percent=f"{low_share * 100:.0f}%"))
     if boundary_share > BOUNDARY_SHARE:
         uncertainties.append(templates.UNCERTAINTY_BOUNDARY)
+    if is_candidate(context.rules):
+        uncertainties += vision_signals(context.rules[0], samples, context.rules[0].confirmations)
     if context.frames_failed > 0:
         uncertainties.append(templates.UNCERTAINTY_FRAMES_FAILED.format(count=context.frames_failed))
 

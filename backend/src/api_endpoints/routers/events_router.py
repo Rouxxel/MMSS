@@ -8,8 +8,8 @@
 #############################################################################
 
 Incremental event feed. Clients poll with ``after_sequence`` and keep the highest
-sequence they have seen. The stub filters sample events the same way the real
-service will (B3.9).
+sequence they have seen. Events can be filtered by type, object group, track and zone.
+
 """
 
 #Third-party imports

@@ -34,7 +34,7 @@ _SUFFIX = r"(?:s|es|ed|er|ers|ing|ion|ions|al|ly)?"
 
 
 def _word_regex(terms: Iterable[str], suffix: str = _SUFFIX) -> re.Pattern:
-    stems = sorted({t for t in terms}, key=len, reverse=True)
+    stems = sorted(set(terms), key=len, reverse=True)
     return re.compile(r"\b(?:" + "|".join(re.escape(t) for t in stems) + r")" + suffix + r"\b", re.I)
 
 

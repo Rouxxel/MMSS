@@ -18,7 +18,7 @@ Raw frames exist only as a local variable of one loop iteration.
 """
 
 #Native imports
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Callable, Optional, Protocol
 
@@ -28,11 +28,14 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
-from src.events.engine import EngineConfig, EngineEvent, EventEngine, TrackObs, ZoneSpec
-from src.incidents.rules import IncidentChange, IncidentDraft, ZoneIncidentRules
+from src.events.engine import CandidateObs, EngineConfig, EngineEvent, EventEngine, TrackObs, ZoneSpec
+from src.incidents.rules import (
+    CANDIDATE_GROUPS, CandidateIncidentRules, IncidentChange, IncidentDraft, ZoneIncidentRules,
+)
+from src.perception.association import attach_host, candidate_key, overlapping_person
 from src.jobs import queue
 from src.models.enums import ObjectGroup
-from src.models.registry import MOVING_GROUPS
+from src.models.registry import MOVING_GROUPS, WEAPON_LIKE_GROUPS
 from src.models.run import RunConfig
 from src.orchestration.run_state import finalize_run_if_done
 from src.perception.bank import DetectorBank
@@ -117,6 +120,47 @@ class _Totals:
     tracks: dict[int, _TrackStats] = field(default_factory=dict)
 
 
+LIFECYCLE_GROUPS = frozenset({ObjectGroup.PERSON, ObjectGroup.ANIMAL, ObjectGroup.VEHICLE})
+
+
+def associate(tracked: list[Detection], untracked: list[Detection]) -> tuple[list[Detection], list[Detection]]:
+    """
+    Position facts only: attach a hazard label to the host it sits on (at least 60% inside), and note
+    which person track a weapon-like candidate overlaps. Nothing is inferred about a person.
+    """
+    hosts = [(d, d.box, d.confidence) for d in untracked if d.object_group == ObjectGroup.HAZARD_HOST]
+    persons = [(d.track_id, d.box) for d in tracked if d.object_group == ObjectGroup.PERSON]
+
+    def enrich(det: Detection) -> Detection:
+        if det.object_group == ObjectGroup.HAZARD_LABEL:
+            host = attach_host(det.box, hosts)
+            if host is not None:
+                return replace(det, attached_to={
+                    "class_name": host.class_name, "confidence": host.confidence,
+                    "bounding_box": {"x1": host.box.x1, "y1": host.box.y1, "x2": host.box.x2, "y2": host.box.y2},
+                })
+        elif det.object_group in WEAPON_LIKE_GROUPS:
+            return replace(det, overlaps_track_id=overlapping_person(det.box, persons))
+        return det
+
+    return [enrich(d) for d in tracked], [enrich(d) for d in untracked]
+
+
+def candidate_observations(dets: list[Detection], width: int, height: int) -> list[CandidateObs]:
+    """Candidate observations for this frame, keyed so the same object keeps the same key."""
+    out = []
+    for det in dets:
+        if det.object_group.value not in CANDIDATE_GROUPS:
+            continue
+        key = candidate_key(det.object_group.value, det.class_name, det.track_id, det.box, width, height)
+        out.append(CandidateObs(
+            key=key, object_group=det.object_group.value, class_name=det.class_name, confidence=det.confidence,
+            track_id=det.track_id, detector=det.source_detector, attached_to=det.attached_to,
+            overlaps_track_id=det.overlaps_track_id,
+        ))
+    return out
+
+
 class _Persistor:
     """Writes detections, events and incidents of one run."""
 
@@ -131,7 +175,8 @@ class _Persistor:
             "detection_id": new_id("det"), "run_id": self.run_id, "frame_number": frame_number,
             "video_timestamp_seconds": ts, "object_group": d.object_group.value, "class_name": d.class_name,
             "confidence": d.confidence, "x1": d.box.x1, "y1": d.box.y1, "x2": d.box.x2, "y2": d.box.y2,
-            "track_id": d.track_id, "source_detector": d.source_detector,
+            "track_id": d.track_id, "source_detector": d.source_detector, "attached_to": d.attached_to,
+            "overlaps_track_id": d.overlaps_track_id,
         } for d in dets])
 
     def events(self, events: list[EngineEvent]) -> None:
@@ -152,6 +197,8 @@ class _Persistor:
             "rule_id": rule, "zone_id": draft.zone_id, "zone_name": draft.zone_name,
             "threshold_seconds": draft.threshold_seconds if rule == "prolonged_presence" else None,
             "measured_seconds": draft.measured_seconds if rule == "prolonged_presence" else None,
+            "object_group": draft.object_group, "class_name": draft.class_name,
+            "peak_confidence": draft.peak_confidence, "confirmations": draft.confirmations,
         } for rule in draft.rule_ids]
 
     def incident(self, change: IncidentChange) -> None:
@@ -166,7 +213,7 @@ class _Persistor:
             self.incident_ids[id(draft)] = incident_id
             self.db.execute(insert(IncidentRecord).values(
                 incident_id=incident_id, run_id=self.run_id, session_id=self.session_id, camera_id=self.camera_id,
-                subject_key=f"{draft.zone_id}:{draft.track_id}", start_event_id=draft.entry_event_id,
+                subject_key=draft.subject_key, start_event_id=draft.start_event_id,
                 track_id=draft.track_id, zone_id=draft.zone_id, start_seconds=draft.start_seconds,
                 priority_provisional=True, uncertainties=[], evidence_frames=[], **values,
             ))
@@ -214,8 +261,10 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
     redactor.reset()
     tracker = tracker_factory(config)
     engine = EventEngine(zone_specs(config), EngineConfig(
-        config.entry_confirm_frames, config.exit_confirm_frames, config.track_lost_timeout_seconds))
-    rules = ZoneIncidentRules(zone_specs(config))
+        config.entry_confirm_frames, config.exit_confirm_frames, config.track_lost_timeout_seconds,
+        config.confirm_k, config.confirm_m, config.clear_after_seconds))
+    zone_rules = ZoneIncidentRules(zone_specs(config))
+    candidate_rules = CandidateIncidentRules()
     totals = _Totals()
     status, error = "completed", None
     min_conf = min([config.confidence_threshold, *config.thresholds.values()])
@@ -227,7 +276,7 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
             out.events(released)
             totals.events += len(released)
             for event in released:
-                for change in rules.process(event):
+                for change in zone_rules.process(event) + candidate_rules.process(event):
                     out.incident(change)
                     totals.incidents += 1 if change.kind == "opened" else 0
                     if change.kind == "closed":  #The stay ended: queue the agent workflow for this incident
@@ -258,24 +307,29 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
                 redactor.set_vehicle_boxes([d.box for d in general if d.object_group == ObjectGroup.VEHICLE])
                 result = redactor.apply(raw)  #Fail closed: any error drops the frame
                 frame_store.save_frame(session_id, run_id, result.frame)
-                others = bank.detect_redacted(result.frame.image, sample_index, raw.frame_number, min_conf)
+                person_boxes = [d.box for d in general if d.object_group == ObjectGroup.PERSON]
+                others = bank.detect_redacted(result.frame.image, sample_index, raw.frame_number, min_conf, person_boxes)
                 merged = bank.merge(general + others, config.confidence_threshold, config.thresholds)
                 tracked = tracker.update([d for d in merged if d.object_group in MOVING_GROUPS], raw.frame_number)
                 tracked_boxes = {(d.box, d.class_name) for d in tracked}
                 untracked = [d for d in merged if (d.box, d.class_name) not in tracked_boxes]
+                tracked, untracked = associate(tracked, untracked)
                 observations = []
                 for det in tracked:
-                    observations.append(TrackObs(
-                        det.track_id, det.object_group.value, det.class_name, det.confidence,
-                        anchor_point(det.box.x1, det.box.y1, det.box.x2, det.box.y2, source.width, source.height),
-                    ))
+                    if det.object_group in LIFECYCLE_GROUPS:  #Weapon-like objects get candidate events, not tracks
+                        observations.append(TrackObs(
+                            det.track_id, det.object_group.value, det.class_name, det.confidence,
+                            anchor_point(det.box.x1, det.box.y1, det.box.x2, det.box.y2, source.width, source.height),
+                        ))
+                candidates = candidate_observations(tracked + untracked, source.width, source.height)
                 with db.begin_nested():  #A savepoint: a failure here drops only this frame's rows
                     db.execute(pg_insert(FrameRecord).values(
                         run_id=run_id, frame_number=raw.frame_number,
                         video_timestamp_seconds=raw.timestamp_seconds,
                     ).on_conflict_do_nothing())
                     out.detections(raw.frame_number, raw.timestamp_seconds, tracked + untracked)
-                    handle(engine.process_frame(raw.frame_number, raw.timestamp_seconds, observations))
+                    handle(engine.process_frame(raw.frame_number, raw.timestamp_seconds, observations, candidates,
+                                          bank.groups_run(sample_index)))
                 totals.detections += len(tracked) + len(untracked)
                 for det in tracked:
                     stats = totals.tracks.setdefault(det.track_id, _TrackStats(

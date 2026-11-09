@@ -21,6 +21,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.agents import templates
+from src.agents.candidates import behavior_text, is_candidate
 from src.agents.contexts import BehaviorContext
 from src.agents.narrative import narrate
 from src.investigation.timeline import exit_phrase
@@ -61,6 +62,8 @@ def run(context: BehaviorContext, llm: Optional[LLMClient] = None) -> AgentFindi
         created_at=datetime.now(timezone.utc), uncertainties=list(context.vision_uncertainties[:0]),
     )
     try:
+        if is_candidate(context.rules):
+            return _run_candidate(context, llm, base)
         rule = next((r for r in context.rules if r.rule_id == "prolonged_presence"), context.rules[0])
         ordered = _pattern_ids(context, rule.rule_id)
         if ordered is None:
@@ -111,3 +114,37 @@ def run(context: BehaviorContext, llm: Optional[LLMClient] = None) -> AgentFindi
 def _observation(event) -> str:
     from src.investigation.timeline import describe  # pylint: disable=import-outside-toplevel
     return f"{event.display_time}: {describe(event)}"
+
+
+def _run_candidate(context: BehaviorContext, llm: Optional[LLMClient], base: dict) -> AgentFinding:
+    """Candidate incidents: the events must be candidate_detected then candidate_cleared."""
+    rule = context.rules[0]
+    types = [e.event_type for e in context.events if e.event_type in ("candidate_detected", "candidate_cleared")]
+    if types != ["candidate_detected", "candidate_cleared"]:
+        return AgentFinding(status=AgentStatus.FAILED, error="pattern_mismatch",
+                            generation=Generation(method=GenerationMethod.DETERMINISTIC), **base)
+    ordered = [e.event_id for e in context.events if e.event_type in ("candidate_detected", "candidate_cleared")]
+    by_id = {e.event_id: e for e in context.events}
+    cleared = by_id[ordered[1]]
+    reason = cleared.attributes.get("reason", "absent")
+    uncertainties = []
+    if reason == "run_ended":
+        uncertainties.append(templates.UNCERTAINTY_VIDEO_END.format(time=cleared.display_time).replace(
+            "the track was still in the zone", "the candidate was still detected"))
+    text = behavior_text(rule, context.events, context.track_id)
+    reply, generation = narrate(
+        llm, prompt=PROMPT, allowed=context.allowed_references(),
+        payload={"incident": {"rule": rule.model_dump(), "events": [e.model_dump() for e in context.events],
+                              "session": context.session_name}, "allowed_references": context.allowed},
+        schema=BehaviorReply, texts_of=lambda r: [r.interpretation], event_ids_of=lambda r: r.basis_event_ids,
+        template=lambda: BehaviorReply(interpretation=text, basis_event_ids=ordered),
+    )
+    return AgentFinding(
+        status=AgentStatus.COMPLETED,
+        observations=[Observation(text=_observation(by_id[i]), event_ids=[i]) for i in ordered],
+        interpretations=[Interpretation(text=reply.interpretation, basis_event_ids=reply.basis_event_ids,
+                                        confidence=InterpretationConfidence.MEDIUM)],
+        output={"pattern_matched": True, "rule_id": rule.rule_id, "ordered_event_ids": ordered,
+                "exit_reason": reason, "excess_seconds": None},
+        generation=generation, **{**base, "uncertainties": uncertainties},
+    )

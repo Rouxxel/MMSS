@@ -25,10 +25,12 @@ Rules (ARCHITECTURE section 5.2, resolved gaps G-1 and G-2):
 
 #Native imports
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 #Third-party imports
 from shapely.geometry import Polygon
+
+from src.perception.confirmation import Confirmer
 
 #Other files imports
 from src.models.enums import EVENT_TYPE_ORDER, EventType
@@ -62,12 +64,33 @@ class TrackObs:
 
 
 @dataclass(frozen=True)
+class CandidateObs:
+    """A possible object of interest seen in one sampled frame (weapon-like, fire, smoke, hazard label, animal).
+
+    ``key`` identifies the same object across frames: ``group:track_id`` for moving groups and a
+    spatial key for static ones. ``attached_to`` and ``overlaps_track_id`` are position facts only.
+    """
+
+    key: str
+    object_group: str
+    class_name: str
+    confidence: float
+    track_id: Optional[int] = None
+    detector: str = ""
+    attached_to: Optional[dict[str, Any]] = None
+    overlaps_track_id: Optional[int] = None
+
+
+@dataclass(frozen=True)
 class EngineConfig:
     """Pipeline constants (from the run config snapshot)."""
 
     entry_confirm_frames: int = 2
     exit_confirm_frames: int = 2
     track_lost_timeout_seconds: float = 2.0
+    confirm_k: int = 3
+    confirm_m: int = 5
+    clear_after_seconds: float = 3.0
 
 
 @dataclass
@@ -78,17 +101,20 @@ class EngineEvent:
     event_type: EventType
     timestamp: float
     frame_number: int
-    track_id: int
+    track_id: Optional[int]
     object_group: str
     class_name: str
     confidence: float
     zone_id: Optional[str] = None
     attributes: dict[str, Any] = field(default_factory=dict)
     sequence: int = 0
+    subject_key: str = ""
 
     def sort_key(self) -> tuple[float, int, int, str]:
-        """(timestamp, event type order, track id, zone id)."""
-        return (round(self.timestamp, 3), EVENT_TYPE_ORDER[self.event_type], self.track_id, self.zone_id or "")
+        """(timestamp, event type order, track id, zone id or candidate key)."""
+        track = self.track_id if self.track_id is not None else -1
+        return (round(self.timestamp, 3), EVENT_TYPE_ORDER[self.event_type], track,
+                self.zone_id or self.subject_key)
 
 
 @dataclass
@@ -224,6 +250,27 @@ class _ZoneMachine:
         self.state, self.run_start, self.count = OUTSIDE, None, 0
 
 
+class _CandidateInfo:
+    """What the engine remembers about one candidate key."""
+
+    def __init__(self, first: CandidateObs):
+        self.latest = first
+        self.first_ts = 0.0
+        self.last_ts = 0.0
+        self.frame_number = 0
+        self.last_frame = 0
+        self.last_confidence = first.confidence
+        self.peak = first.confidence
+        self._started = False
+
+    def update(self, cand: CandidateObs, timestamp: float, frame_number: int) -> None:
+        if not self._started:
+            self.first_ts, self._started = timestamp, True
+        self.latest, self.last_ts, self.frame_number, self.last_frame = cand, timestamp, frame_number, frame_number
+        self.last_confidence = cand.confidence
+        self.peak = max(self.peak, cand.confidence)
+
+
 class EventEngine:
     """Feeds observations in, returns released events in sequence order."""
 
@@ -237,6 +284,8 @@ class EventEngine:
         self._buffer: list[EngineEvent] = []
         self._sequence = 0
         self._last_ts = 0.0
+        self._confirmer = Confirmer(self.config.confirm_k, self.config.confirm_m, self.config.clear_after_seconds)
+        self._candidates: dict[str, _CandidateInfo] = {}
 
     # --- used by the machines
     def add(self, track: _TrackInfo, event_type: EventType, mark: _Mark, zone_id: Optional[str],
@@ -250,9 +299,12 @@ class EventEngine:
         return event.event_id
 
     # --- public API
-    def process_frame(self, frame_number: int, timestamp: float, observations: list[TrackObs]) -> list[EngineEvent]:
+    def process_frame(self, frame_number: int, timestamp: float, observations: list[TrackObs],
+                      candidates: Sequence[CandidateObs] = (),
+                      evaluated_groups: Optional[set[str]] = None) -> list[EngineEvent]:
         """Advance one sampled frame. Returns the events released by this frame, numbered."""
         self._last_ts = timestamp
+        cand_seen = self._step_candidates(frame_number, timestamp, candidates, evaluated_groups)
         seen: set[int] = set()
         for obs in sorted(observations, key=lambda o: o.track_id):
             seen.add(obs.track_id)
@@ -270,17 +322,66 @@ class EventEngine:
             info = self._tracks[track_id]
             if round(timestamp - info.last_ts, 3) >= self.config.track_lost_timeout_seconds:
                 self._end_track(info, "track_lost")
-        return self._release(self._watermark(timestamp, seen))
+        return self._release(self._watermark(timestamp, seen, cand_seen))
 
     def finish(self) -> list[EngineEvent]:
-        """End of the video: close every live track and release everything."""
+        """End of the video: close every live track and candidate and release everything."""
         for track_id in sorted(self._tracks):
             self._end_track(self._tracks[track_id], "video_end")
+        for transition in self._confirmer.finish():
+            self._emit_candidate_cleared(transition)
         return self._release(float("inf"))
+
+    # --- candidates
+    def _step_candidates(self, frame_number: int, timestamp: float, candidates: Sequence[CandidateObs],
+                         evaluated_groups: Optional[set[str]] = None) -> set[str]:
+        best: dict[str, CandidateObs] = {}
+        for cand in candidates:  #One observation per key and frame: the most confident
+            if cand.key not in best or cand.confidence > best[cand.key].confidence:
+                best[cand.key] = cand
+        for key, cand in best.items():
+            info = self._candidates.get(key)
+            if info is None:
+                info = self._candidates[key] = _CandidateInfo(cand)
+            info.update(cand, timestamp, frame_number)
+        for transition in self._confirmer.update(timestamp, set(best), evaluated_groups):
+            info = self._candidates[transition.key]
+            if transition.kind == "detected":
+                self._emit_candidate(EventType.CANDIDATE_DETECTED, info, timestamp, info.frame_number, {
+                    "detector": info.latest.detector, "confirmations": transition.hits, "window": self.config.confirm_m,
+                    "peak_confidence": round(info.peak, 4),
+                    **({"attached_to": info.latest.attached_to} if info.latest.attached_to else {}),
+                    **({"overlaps_track_id": info.latest.overlaps_track_id}
+                       if info.latest.overlaps_track_id is not None else {}),
+                })
+            else:
+                self._emit_candidate_cleared(transition)
+        for key in [k for k in self._candidates if not self._confirmer.knows(k)]:
+            del self._candidates[key]  #The confirmer dropped it: never confirmed and not seen for m frames
+        return set(best)
+
+    def _emit_candidate(self, event_type: EventType, info: "_CandidateInfo", timestamp: float, frame: int,
+                        attributes: dict[str, Any]) -> None:
+        latest = info.latest
+        self._buffer.append(EngineEvent(
+            event_id=self._new_id("evt"), event_type=event_type, timestamp=round(timestamp, 3), frame_number=frame,
+            track_id=latest.track_id, object_group=latest.object_group, class_name=latest.class_name,
+            confidence=info.last_confidence, zone_id=None, attributes={**attributes, "subject_key": latest.key},
+            subject_key=latest.key,
+        ))
+
+    def _emit_candidate_cleared(self, transition) -> None:
+        info = self._candidates.pop(transition.key, None)
+        if info is None:
+            return
+        self._emit_candidate(EventType.CANDIDATE_CLEARED, info, transition.timestamp, info.last_frame, {
+            "reason": transition.reason, "duration_seconds": round(transition.timestamp - info.first_ts, 3),
+            "peak_confidence": round(info.peak, 4),
+        })
 
     # --- internals
     def _end_track(self, info: _TrackInfo, reason: str) -> None:
-        for (track_id, _zone_id), machine in sorted(self._machines.items(), key=lambda kv: kv[0]):
+        for (track_id, _), machine in sorted(self._machines.items(), key=lambda kv: kv[0]):
             if track_id == info.track_id:
                 machine.force_end(reason)
         self.add(info, EventType.TRACK_ENDED, _Mark(info.last_ts, info.last_frame, info.last_confidence), None,
@@ -289,9 +390,9 @@ class EventEngine:
         for key in [k for k in self._machines if k[0] == info.track_id]:
             del self._machines[key]
 
-    def _watermark(self, timestamp: float, seen: set[int]) -> float:
+    def _watermark(self, timestamp: float, seen: set[int], cand_seen: Optional[set[str]] = None) -> float:
         """No future event can have a timestamp below this value."""
-        marks = [timestamp]
+        marks = [timestamp] + self._confirmer.pending_marks(cand_seen or set())
         for machine in self._machines.values():
             start = machine.pending_start()
             if start is not None:

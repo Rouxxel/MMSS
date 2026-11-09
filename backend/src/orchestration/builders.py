@@ -22,6 +22,8 @@ from sqlalchemy.orm import Session as DbSession
 
 from src.agents.contexts import BehaviorContext, InvestigatorContext, RiskContext, VisionContext, build_allowed
 from src.investigation.views import EventView, FrameSample, RuleView, format_time
+from src.perception.association import candidate_key
+from src.redaction.types import PixelBox
 from src.resources.db.models import (
     AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord,
 )
@@ -49,7 +51,8 @@ def event_view(rec: EventRecord, zone_names: dict[str, str]) -> EventView:
         event_id=rec.event_id, event_type=rec.event_type, timestamp=rec.video_timestamp_seconds,
         display_time=format_time(rec.video_timestamp_seconds), frame_number=rec.frame_number,
         track_id=rec.track_id, zone_id=rec.zone_id, zone_name=zone_names.get(rec.zone_id or ""),
-        confidence=rec.confidence, attributes=dict(rec.attributes or {}),
+        confidence=rec.confidence, attributes=dict(rec.attributes or {}), object_type=rec.object_type,
+        class_name=rec.class_name,
     )
 
 
@@ -62,7 +65,9 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
     zone_names = {z["zone_id"]: z["name"] for z in zones}
     rules = [RuleView(
         rule_id=r["rule_id"], zone_name=r.get("zone_name"), threshold_seconds=r.get("threshold_seconds"),
-        measured_seconds=r.get("measured_seconds"),
+        measured_seconds=r.get("measured_seconds"), object_group=r.get("object_group"),
+        class_name=r.get("class_name"), peak_confidence=r.get("peak_confidence"),
+        confirmations=r.get("confirmations"),
     ) for r in incident.rules_triggered]
     rows = db.execute(select(EventRecord).where(EventRecord.event_id.in_(incident.event_ids))
                       .order_by(EventRecord.sequence)).scalars().all()
@@ -81,17 +86,32 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
                FrameRecord.video_timestamp_seconds <= end)
         .order_by(FrameRecord.frame_number)
     ).all()
-    detections = {d.frame_number: d for d in db.execute(
-        select(DetectionRecord).where(DetectionRecord.run_id == incident.run_id,
-                                      DetectionRecord.track_id == incident.track_id,
-                                      DetectionRecord.frame_number.in_([f for f, _ in frame_rows] or [-1]))
-    ).scalars()}
+    from src.resources.db.models import VideoRecord  # pylint: disable=import-outside-toplevel
+    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == incident.session_id)).scalar_one()
+    frame_numbers = [f for f, _ in frame_rows] or [-1]
+    candidate = bool(rules) and rules[0].rule_id in ("weapon_candidate", "fire_or_smoke", "hazard_label",
+                                                      "animal_presence")
+    if candidate:  #Detections of the same group and class whose key matches the incident's subject
+        rows_d = db.execute(select(DetectionRecord).where(
+            DetectionRecord.run_id == incident.run_id, DetectionRecord.object_group == rules[0].object_group,
+            DetectionRecord.class_name == rules[0].class_name, DetectionRecord.frame_number.in_(frame_numbers)
+        ).order_by(DetectionRecord.confidence.desc())).scalars().all()
+        detections = {}
+        for d in rows_d:
+            key = candidate_key(d.object_group, d.class_name, d.track_id, PixelBox(d.x1, d.y1, d.x2, d.y2),
+                                video.width, video.height)
+            if key == incident.subject_key:
+                detections.setdefault(d.frame_number, d)
+    else:
+        detections = {d.frame_number: d for d in db.execute(
+            select(DetectionRecord).where(DetectionRecord.run_id == incident.run_id,
+                                          DetectionRecord.track_id == incident.track_id,
+                                          DetectionRecord.frame_number.in_(frame_numbers))
+        ).scalars()}
     polygon = None
     zone = next((z for z in zones if z["zone_id"] == incident.zone_id), None)
     if zone is not None:
         polygon = build_polygon([tuple(p) for p in zone["polygon"]])
-    from src.resources.db.models import VideoRecord  # pylint: disable=import-outside-toplevel
-    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == incident.session_id)).scalar_one()
     samples = []
     for number, ts in frame_rows:
         det = detections.get(number)
@@ -100,7 +120,8 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
             anchor = anchor_point(det.x1, det.y1, det.x2, det.y2, video.width, video.height)
             distance = round(polygon.exterior.distance(Point(anchor)), 4)
         samples.append(FrameSample(frame_number=number, timestamp=ts, observed=det is not None,
-                                   confidence=det.confidence if det else None, boundary_distance=distance))
+                                   confidence=det.confidence if det else None, boundary_distance=distance,
+                                   box_height=round(det.y2 - det.y1, 1) if det else None))
     return IncidentData(incident, run, session, rules, events, track_events, samples,
                         [f for f, _ in frame_rows], zone_names)
 

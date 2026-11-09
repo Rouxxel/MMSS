@@ -11,10 +11,10 @@ env/
 .env/
 .venv/
 
-# Environment files (keep .env for template)
-.env.local
-.env.production
-.env.development
+# Environment files (secrets must never be baked into the image)
+.env
+.env.*
+!.env.example
 
 # OS files
 .DS_Store

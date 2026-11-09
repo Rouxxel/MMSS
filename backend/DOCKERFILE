@@ -1,7 +1,6 @@
 #############################################################################
-### Multi-stage Dockerfile for REST API Template
-### FastAPI + Uvicorn + Python 3.12
-### Optimized for production deployment
+### Multi-stage Dockerfile for the MMSS backend (api and worker share this image)
+### FastAPI + Uvicorn + Python 3.12, CPU-only PyTorch
 #############################################################################
 
 # Build stage
@@ -17,6 +16,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
+
 # rfdetr pulls in the GUI build of OpenCV, which needs system libraries the slim image lacks.
 # Keep only the headless build.
 RUN pip install --no-cache-dir --user -r requirements.txt \
@@ -41,16 +41,10 @@ RUN apt-get update && apt-get install -y \
 # Copy Python packages from builder stage
 COPY --from=builder /root/.local /home/appuser/.local
 
-# Copy application code
-COPY . .
-
-# Face detector weights (verified by SHA-256) are baked into the image so the demo works offline
-RUN python scripts/download_weights.py --dest /models
-
 # Create logs, data and model directories
-RUN mkdir -p logs /data /models && chown -R appuser:appuser logs /data /models /home/appuser
+RUN mkdir -p logs /data /models && chown -R appuser:appuser /app /data /models /home/appuser
 
-# Set environment variables
+# Environment
 ENV PYTHONUNBUFFERED=1
 # Inside the container the API listens on all interfaces; compose publishes the port on 127.0.0.1 only
 ENV HOST=0.0.0.0
@@ -60,14 +54,15 @@ ENV MODELS_DIR=/models
 ENV PYTHONPATH=/app
 ENV PATH=/home/appuser/.local/bin:$PATH
 
-# Change ownership of app directory
-RUN chown -R appuser:appuser /app
-
-# Switch to non-root user
+# Model weights (verified by SHA-256) are baked into the image so the demo works offline.
+# This layer comes BEFORE the application code, so code changes do not download the weights again.
+COPY --chown=appuser:appuser scripts/download_weights.py /app/scripts/download_weights.py
 USER appuser
+RUN python scripts/download_weights.py --dest /models \
+    && python scripts/download_weights.py --dest /models --detector
 
-# Detector weights (verified by SHA-256) are baked into the image; nothing downloads at runtime
-RUN python scripts/download_weights.py --dest /models --detector
+# Application code
+COPY --chown=appuser:appuser . .
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \

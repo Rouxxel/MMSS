@@ -7,10 +7,10 @@
 ### @date 2026
 #############################################################################
 
-Valid example objects for every contract, based on the warehouse demo. The stub
-routers of Phase 0 return them so the frontend can build against the final shapes.
-Real services replace them phase by phase. Tests reuse the same builders, so the
-examples and the contracts cannot drift apart.
+Valid stub objects for every contract, based on the warehouse demo. The stub
+routers (sources, live, alerts, auth) return them until their phases, and tests use them to
+check the contracts. Real services replace them phase by phase. Tests reuse the same
+builders, so the stubs and the contracts cannot drift apart.
 """
 
 #Native imports
@@ -55,7 +55,7 @@ _BODY = "01JC8Z4Q6V3X9T2N8K5M7R1P0"  #25 characters, the last one varies
 
 
 def sid(prefix: str, n: int = 0) -> str:
-    """Deterministic, valid ID for examples, for instance ``sid('ses')``."""
+    """Deterministic, valid ID for stub objects, for instance ``sid('ses')``."""
     return f"{prefix}_{_BODY}{_ALPHABET[n % 32]}"
 
 
@@ -285,12 +285,12 @@ def findings() -> list[AgentFinding]:
 def verification() -> Verification:
     return Verification(
         verification_id=sid("ver"), incident_id=CANDIDATE_INCIDENT_ID, method=VerificationMethod.VLM,
-        model="example-vision-model", verdict=VerificationVerdict.INCONCLUSIVE,
+        model="stub-vision-model", verdict=VerificationVerdict.INCONCLUSIVE,
         confidence=InterpretationConfidence.LOW,
         object_description="A dark elongated object near the lower edge of the box.",
         visible_evidence=["Elongated shape about 30 cm long"],
         alternative_explanations=["Hand tool", "Umbrella handle"], evidence_frames=[_frame(570)],
-        generation=Generation(method=GenerationMethod.VLM, model="example-vision-model",
+        generation=Generation(method=GenerationMethod.VLM, model="stub-vision-model",
                               prompt_version="verify-v1", latency_ms=3120),
         created_at=NOW,
     )

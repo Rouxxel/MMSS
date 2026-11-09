@@ -69,7 +69,8 @@ class RFDetrCocoAdapter:
         self._id_to_name = dict(COCO_CLASSES)
         log_handler.info(f"Detector loaded name={self.name} model={self.model}")
 
-    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float) -> list[Detection]:
+    def detect(self, image_bgr: np.ndarray, frame_number: int, min_confidence: float,
+               person_boxes: Optional[list[PixelBox]] = None) -> list[Detection]:
         if not self.available:
             return []
         if self._model is None:

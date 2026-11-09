@@ -55,7 +55,7 @@ def _store(db: DbSession, finding: AgentFinding) -> None:
 def _already_done(db: DbSession, incident_id: str) -> bool:
     rows = db.execute(select(AgentFindingRecord.agent_name, AgentFindingRecord.agent_version)
                       .where(AgentFindingRecord.incident_id == incident_id)).all()
-    return {(n, v) for n, v in rows} == set(AGENT_VERSIONS.items())
+    return set(rows) == set(AGENT_VERSIONS.items())
 
 
 def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClient]) -> str:

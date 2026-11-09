@@ -500,7 +500,7 @@ def delete_record(
     return deleted_record
 
 
-#Example usage
+#Usage
 """
 from src.utils import secure_file_io as fio
 
@@ -516,7 +516,7 @@ rows  = fio.read_csv("src/resources/users.csv")
 data  = fio.read_yaml("src/resources/settings.yaml", default={})
 
 # JSON-file-as-collection CRUD (replaces the old json_store API):
-users = "src/resources/mock_db_jsons/users.json"
+users = "data/users.json"
 fio.create_record(users, {"id": "u1", "name": "Ada"})
 fio.update_record(users, "u1", {"name": "Ada Lovelace"})
 user  = fio.find_by_id(users, "u1")

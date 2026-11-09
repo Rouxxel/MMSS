@@ -48,7 +48,7 @@ Both people push directly to `main`. File ownership replaces pull-request review
 | Demo video and Devpost write-up | Frontend | Reviews |
 | `ml/**` (model track) | Suggested: Frontend, to be confirmed (PRD OQ-7) | |
 | `backend/**`, `config/detector_bank.json`, `contracts/openapi.json` | Backend | Reads only |
-| Root `docker-compose.yml`, root `.env.example`, root `.gitignore` | Backend | Ask for changes |
+| Root `docker-compose.yml`, root `.gitignore`, `backend/.env.example` | Backend | Ask for changes |
 | `.kiro/steering/*`, backend specs, hooks, and skills | Backend | Propose edits in chat |
 | `documentation/technical/*`, `documentation/quality/*`, root `AGENTS.md` | Backend | Send notes |
 | `.kiro/hooks/safety-language-check.json`, `.kiro/hooks/redaction-guard.json`, `mmss-safety-review`, `mmss-team-workflow` | Shared | Tell the other person before editing |

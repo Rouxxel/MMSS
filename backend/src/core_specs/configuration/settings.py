@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     Typed view of the process environment.
 
     Names match the variables listed in ``documentation/technical/TECH_STACK.md``
-    section 5.2. Unknown variables in ``.env`` are ignored on purpose, because the
-    template's ``.env`` carries unrelated keys.
+    section 5.2. Unknown variables in ``.env`` are ignored on purpose, because the same file is
+    also read by Docker Compose and by tools that add their own keys (for example POSTGRES_PASSWORD).
     """
 
     model_config = SettingsConfigDict(
@@ -44,8 +44,8 @@ class Settings(BaseSettings):
     server_port: int = Field(default=config_loader["network"]["server_port"])
     reload: bool = Field(default=config_loader["network"]["reload"])
     workers: int = Field(default=config_loader["network"]["workers"])
-    api_title: str = "MMSS API"
-    api_description: str = "Multi Model Security System: video intelligence and incident review."
+
+
     rate_limit_enabled: bool = True
 
     # --- storage and database ---

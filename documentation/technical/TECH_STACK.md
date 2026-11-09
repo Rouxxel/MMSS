@@ -199,7 +199,7 @@ Model weights are downloaded during `docker build` into the image, so no downloa
 | `LIVE_PREROLL_SECONDS` | `10` | In-memory redacted frames kept for evidence |
 | `RETENTION_DAYS` | `7` | Delete live data after this many days |
 
-An `.env.example` with these keys and no secrets is committed. `.env` is already ignored by `.gitignore`.
+`backend/.env.example` with these keys and no secrets is committed. `backend/.env` is ignored by git. Docker Compose reads `backend/.env` for the api and worker services (container paths and the database URL are set by `docker-compose.yml`). The frontend has its own environment file if it needs one; there is no root `.env.example`.
 
 ## 6. Licensing decisions
 

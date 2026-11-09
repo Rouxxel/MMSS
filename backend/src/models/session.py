@@ -8,8 +8,8 @@
 #############################################################################
 
 A simulation session groups a video (or a live source), zones, runs, and
-incidents. The template's ``*Base`` / ``*Create`` / entity / ``*Response`` split is
-kept: ``SessionCreate`` is what a client sends, ``Session`` is the stored record,
+incidents. The ``*Base`` / ``*Create`` / entity / ``*Response`` split is used
+throughout: ``SessionCreate`` is what a client sends, ``Session`` is the stored record,
 ``SessionSummary`` and ``SessionDetail`` are responses.
 """
 

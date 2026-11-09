@@ -8,6 +8,48 @@
       "weights_sha256": "d8d6b9ee57d4d0ed2b1f305163624712a0532cb7bce0c747317984fc5457440d",
       "groups": ["person", "animal", "vehicle", "bladed_candidate", "blunt_candidate"],
       "every_n_frames": 1
+    },
+    {
+      "name": "weapons",
+      "adapter": "rfdetr_finetuned",
+      "model": "rfdetr-small",
+      "weights": "rfdetr-weapons-v1.pth",
+      "classes": "rfdetr-weapons-v1.classes.json",
+      "person_gated": true,
+      "class_to_group": {
+        "handgun": "firearm_candidate", "long_gun": "firearm_candidate",
+        "knife": "bladed_candidate", "other_blade": "bladed_candidate",
+        "bat": "blunt_candidate", "club": "blunt_candidate", "hammer": "blunt_candidate", "crowbar": "blunt_candidate"
+      },
+      "groups": ["firearm_candidate", "bladed_candidate", "blunt_candidate"],
+      "every_n_frames": 1
+    },
+    {
+      "name": "hazards",
+      "adapter": "rfdetr_finetuned",
+      "model": "rfdetr-small",
+      "weights": "rfdetr-hazards-v1.pth",
+      "classes": "rfdetr-hazards-v1.classes.json",
+      "class_to_group": {"flame": "fire", "smoke": "smoke"},
+      "groups": ["fire", "smoke"],
+      "every_n_frames": 2
+    },
+    {
+      "name": "signs",
+      "adapter": "rfdetr_finetuned",
+      "model": "rfdetr-small",
+      "weights": "rfdetr-signs-v1.pth",
+      "classes": "rfdetr-signs-v1.classes.json",
+      "class_to_group": {
+        "flammable": "hazard_label", "oxidizer": "hazard_label", "explosive": "hazard_label", "toxic": "hazard_label",
+        "corrosive": "hazard_label", "radioactive": "hazard_label", "biohazard": "hazard_label",
+        "compressed_gas": "hazard_label", "health_hazard": "hazard_label", "environmental_hazard": "hazard_label",
+        "generic_warning": "hazard_label",
+        "drum": "hazard_host", "gas_cylinder": "hazard_host", "cabinet": "hazard_host", "container": "hazard_host",
+        "tank": "hazard_host", "door": "hazard_host", "vehicle": "hazard_host"
+      },
+      "groups": ["hazard_label", "hazard_host"],
+      "every_n_frames": 25
     }
   ]
 }
