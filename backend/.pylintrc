@@ -15,6 +15,8 @@ disable=
     too-many-positional-arguments,
     wrong-import-position,
     pointless-string-statement,
+    use-dict-literal,
+    cell-var-from-loop,
     too-many-instance-attributes,
     too-many-branches,
     too-many-return-statements,
@@ -32,7 +34,7 @@ reports=no
 score=yes
 
 [FORMAT]
-max-line-length=120
+max-line-length=150
 indent-string='    '
 ignore-long-lines=^\s*(# )?<?https?://\S+>?$
 

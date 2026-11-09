@@ -7,7 +7,7 @@
 ### @date 2026
 #############################################################################
 
-The pure packages (zones, events, incidents) do no I/O and never import the LLM,
+The pure packages (zones, events, incidents, investigation) do no I/O and never import the LLM,
 database, web framework, OpenCV, file storage or services. This keeps deterministic
 rules independent of probabilistic code (see SAFETY_AND_PRIVACY section 7).
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-PURE_PACKAGES = ["zones", "events", "incidents"]
+PURE_PACKAGES = ["zones", "events", "incidents", "investigation"]
 FORBIDDEN_PREFIXES = (
     "src.llm", "src.agents", "src.orchestration", "src.resources", "src.services", "src.api_endpoints",
     "src.jobs", "src.pipeline", "src.video", "src.perception", "src.redaction",

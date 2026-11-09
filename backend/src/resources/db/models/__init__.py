@@ -13,11 +13,12 @@ can see them.
 
 #Other files imports
 from src.resources.db.models.session_record import SessionRecord
+from src.resources.db.models.analysis_records import AgentFindingRecord, ReportRecord, ReviewRecord
 from src.resources.db.models.result_records import DetectionRecord, EventRecord, IncidentRecord, TrackRecord
 from src.resources.db.models.run_job_records import AnalysisRunRecord, FrameRecord, JobRecord
 from src.resources.db.models.video_zone_records import VideoRecord, ZoneRecord
 
 __all__ = [
-    "AnalysisRunRecord", "DetectionRecord", "EventRecord", "FrameRecord", "IncidentRecord", "JobRecord",
+    "AgentFindingRecord", "AnalysisRunRecord", "DetectionRecord", "ReportRecord", "ReviewRecord", "EventRecord", "FrameRecord", "IncidentRecord", "JobRecord",
     "SessionRecord", "TrackRecord", "VideoRecord", "ZoneRecord",
 ]

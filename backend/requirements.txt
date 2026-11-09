@@ -23,3 +23,4 @@ torchvision==0.29.2+cpu
 rfdetr==1.12.0
 supervision==0.31.5
 trackers==2.7.0
+openai==3.48.0

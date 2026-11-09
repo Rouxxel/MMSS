@@ -26,6 +26,7 @@ from src.models.run import (
     AlertsConfig, AnalysisRun, AnalyzeRequest, DetectorBankEntry, RedactionConfig, RedactionStats,
     RunConfig, RunCounts, RunList, RunProgress, RunStatusResponse, VerificationConfig,
 )
+from src.orchestration.run_state import outstanding_count
 from src.redaction import factory as redaction_factory
 from src.resources.db.models import AnalysisRunRecord, JobRecord, VideoRecord
 from src.services import detectors_service
@@ -184,5 +185,5 @@ def run_status(db: DbSession, session_id: str, run_id: Optional[str]) -> RunStat
     return RunStatusResponse(
         run_id=rec.run_id, status=run.status, mode=run.mode, progress=run.progress,
         current_video_timestamp_seconds=rec.current_video_timestamp, counts=run.counts,
-        incidents_pending_analysis=0, redaction=run.redaction_stats, error=rec.error,
+        incidents_pending_analysis=outstanding_count(db, rec.run_id), redaction=run.redaction_stats, error=rec.error,
     )

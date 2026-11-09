@@ -227,17 +227,17 @@ Goal: person detection and zone incidents work end to end. The zone demo reaches
 
 Goal: gate G1. The complete zone demo works with and without the text LLM.
 
-- [ ] B4.1 Orchestrator, context builders, step failure rules, one transaction per step. Test that no context holds bytes or paths (PROH-8).
-- [ ] B4.2 Vision Analysis agent (deterministic) with all signals.
-- [ ] B4.3 Behavior Analysis agent (deterministic core and templates).
-- [ ] B4.4 Safety and Risk agent using `priority_for`. Templates.
-- [ ] B4.5 Incident Investigator: timeline, evidence selection, report builder, Markdown renderer. Migrations `agent_findings`, `reports`, `incident_events`.
-- [ ] B4.6 `GET /incidents/{id}` (events, findings, reviews, `report_available`) and `GET /report?format=json|markdown`.
-- [ ] B4.7 Reviews: migration (append-only), `POST /review`, transitions, 409 and 422 rules. Reviews appear in the report.
-- [ ] B4.8 LLM layer: `LLMClient`, OpenAI-compatible client, `StubClient`, `prohibited_terms.py` (v0.2 list), grounding validator, prompts v1, retry and fallback. Properties P-10 and P-11.
+- [x] B4.1 Orchestrator, context builders, step failure rules, one transaction per step. Test that no context holds bytes or paths (PROH-8).
+- [x] B4.2 Vision Analysis agent (deterministic) with all signals.
+- [x] B4.3 Behavior Analysis agent (deterministic core and templates).
+- [x] B4.4 Safety and Risk agent using `priority_for`. Templates.
+- [x] B4.5 Incident Investigator: timeline, evidence selection, report builder, Markdown renderer. Migrations `agent_findings`, `reports`, `incident_events`.
+- [x] B4.6 `GET /incidents/{id}` (events, findings, reviews, `report_available`) and `GET /report?format=json|markdown`.
+- [x] B4.7 Reviews: migration (append-only), `POST /review`, transitions, 409 and 422 rules. Reviews appear in the report.
+- [x] B4.8 LLM layer: `LLMClient`, OpenAI-compatible client, `StubClient`, `prohibited_terms.py` (v0.2 list), grounding validator, prompts v1, retry and fallback. Properties P-10 and P-11.
 - [ ] B4.9 Enable the text LLM in Behavior, Risk, and Investigator. Pick the default model (PRD OQ-5). Manual evaluation of 10 incidents (`llm` marker).
-- [ ] B4.10 Tests: priority boundaries, P-13, P-14, template snapshots, agent-failure integration, scenario S-6, determinism (INV-11).
-- [ ] B4.11 **G1:** run the full zone demo 10 times in a row with identical events, incidents, and priorities. Write the result in chat.
+- [x] B4.10 Tests: priority boundaries, P-13, P-14, template snapshots, agent-failure integration, scenario S-6, determinism (INV-11).
+- [x] B4.11 **G1:** run the full zone demo 10 times in a row with identical events, incidents, and priorities. Write the result in chat.
 
 **Phase 4 demo:** the demo incident reaches `awaiting_human_review`, priority medium, with blurred evidence frames and a report.
 

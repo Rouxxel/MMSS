@@ -92,6 +92,8 @@ Every LLM response passes these checks before it is accepted.
 2. If the retry fails, or the request times out or errors, use the agent's template text.
 3. Record `generation.method = template_fallback` and `generation.fallback_reason` (for example `grounding:unknown_track_id`).
 4. The finding's `status` stays `completed`, because the deterministic core succeeded. The UI marks the text as "AI interpretation (template)".
+5. **Labeling rule (implemented, B4):** text written by a template is always `generation.method = template_fallback`. The reason is `fallback_reason = llm_disabled` when no text model is configured, `llm_error` for a timeout, transport error or unparsable reply, and `grounding:<code>` when validation rejected the reply twice. `deterministic` is used only for findings that contain no narrative text (Vision Analysis), so a template explanation is never shown as "Observed".
+6. The report summary carries the same provenance (`llm` or `template_fallback`). Priority, titles, timeline, evidence and the uncertainty list are code output in every case.
 
 ## 4. Agents
 

@@ -34,6 +34,7 @@ from src.jobs import queue
 from src.models.enums import ObjectGroup
 from src.models.registry import MOVING_GROUPS
 from src.models.run import RunConfig
+from src.orchestration.run_state import finalize_run_if_done
 from src.perception.bank import DetectorBank
 from src.perception.types import Detection, Tracker
 from src.redaction.types import PixelBox, RedactionResult
@@ -229,6 +230,8 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
                 for change in rules.process(event):
                     out.incident(change)
                     totals.incidents += 1 if change.kind == "opened" else 0
+                    if change.kind == "closed":  #The stay ended: queue the agent workflow for this incident
+                        queue.enqueue(db, "investigate_incident", run_id=run_id, incident_id=out.incident_ids[id(change.draft)])
 
         def flush() -> None:
             db.execute(update(AnalysisRunRecord).where(AnalysisRunRecord.run_id == run_id).values(
@@ -305,6 +308,11 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
         db.execute(update(AnalysisRunRecord).where(AnalysisRunRecord.run_id == run_id)
                    .values(status=status, error=error, finished_at=_now()))
         db.commit()
+        if status == "completed":  #Incidents still waiting for analysis keep the run in "investigating"
+            db.execute(update(AnalysisRunRecord).where(AnalysisRunRecord.run_id == run_id)
+                       .values(status="investigating", finished_at=None))
+            db.commit()
+            finalize_run_if_done(db, run_id)
     log_handler.info(f"Run finished run_id={run_id} status={status} processed={totals.processed} "
                      f"failed={totals.failed} events={totals.events} incidents={totals.incidents}")
     return status

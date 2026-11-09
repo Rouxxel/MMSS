@@ -107,7 +107,7 @@ def test_s1_zone_demo_reaches_an_open_incident(api, db_session, clip_bytes):
         (1, "track_started", 0.0), (2, "zone_entry", 4.0), (3, "zone_dwell_threshold_exceeded", 8.0),
         (4, "zone_exit", 10.2), (5, "track_ended", 19.8),
     ]
-    assert events["last_sequence"] == 5 and events["run_status"] == "completed"
+    assert events["last_sequence"] == 5 and events["run_status"] == "investigating"  #Agents have not run yet
     dwell = events["items"][2]
     assert dwell["attributes"]["dwell_seconds"] == 4.0 and dwell["attributes"]["entry_event_id"] == events["items"][1]["event_id"]
     assert api.get(f"/api/sessions/{sid}/events", params={"after_sequence": 3}).json()["items"][0]["sequence"] == 4

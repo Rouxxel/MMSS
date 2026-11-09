@@ -29,9 +29,11 @@ from src.models.event import Event, EventList
 from src.models.incident import (
     Incident, IncidentDetail, IncidentList, IncidentSummary, RuleTriggered,
 )
+from src.models.finding import AgentFinding
 from src.resources.db.models import (
-    AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord, VideoRecord,
+    AgentFindingRecord, ReportRecord, AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord, VideoRecord,
 )
+from src.services import reviews_service
 from src.services.runs_service import require_run, to_run
 from src.services.sessions_service import require_session
 from src.utils.problem_details import MmssError
@@ -210,9 +212,13 @@ def get_incident(db: DbSession, incident_id: str) -> IncidentDetail:
         events = [to_event(e) for e in db.execute(
             select(EventRecord).where(EventRecord.event_id.in_(rec.event_ids)).order_by(EventRecord.sequence)
         ).scalars()]
+    findings = [AgentFinding.model_validate(r.body) for r in db.execute(
+        select(AgentFindingRecord).where(AgentFindingRecord.incident_id == incident_id)
+        .order_by(AgentFindingRecord.step)).scalars()]
+    has_report = db.execute(select(ReportRecord.report_id).where(ReportRecord.incident_id == incident_id)).first()
     return IncidentDetail(
-        incident=to_incident(rec), events=events, findings=[], verifications=[], alerts=[], reviews=[],
-        report_available=False,
+        incident=to_incident(rec), events=events, findings=findings, verifications=[], alerts=[],
+        reviews=reviews_service.list_reviews(db, incident_id), report_available=has_report is not None,
     )
 
 

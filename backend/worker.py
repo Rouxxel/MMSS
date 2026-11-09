@@ -28,6 +28,8 @@ load_dotenv()
 from src.core_specs.configuration.settings import get_settings
 from src.jobs import queue
 from src.jobs.heartbeat import HeartbeatThread
+from src.llm.client import build_llm_client
+from src.orchestration.orchestrator import investigate_incident
 from src.perception.bank import build_bank
 from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
@@ -67,6 +69,13 @@ def handle_analyze_run(job: JobRecord) -> str:
     return "cancelled" if final == "cancelled" else ("succeeded" if final == "completed" else "failed")
 
 
+def handle_investigate_incident(job: JobRecord) -> str:
+    """Run the agent workflow for one incident (text model optional)."""
+    with _session() as db:
+        investigate_incident(db, job.incident_id, build_llm_client())
+    return "succeeded"
+
+
 def handle_stub(job: JobRecord) -> str:
     """Job types that arrive in later phases."""
     log_handler.warning(f"Job type not implemented yet job_id={job.job_id} type={job.type}")
@@ -76,7 +85,7 @@ def handle_stub(job: JobRecord) -> str:
 HANDLERS: dict[str, Callable[[JobRecord], str]] = {
     "analyze_run": handle_analyze_run,
     "verify_incident": handle_stub,
-    "investigate_incident": handle_stub,
+    "investigate_incident": handle_investigate_incident,
     "live_run": handle_stub,
 }
 
@@ -149,6 +158,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, lambda *_: STOP.set())
     log_handler.info("Worker starting")
     threads = [threading.Thread(target=job_loop, args=(t,), name=f"loop-{t}", daemon=True) for t in HANDLERS]
+    threads.append(threading.Thread(target=job_loop, args=("investigate_incident",), name="loop-investigate-2", daemon=True))  #Up to 2 in parallel
     threads.append(threading.Thread(target=sweep_loop, name="sweep", daemon=True))
     for thread in threads:
         thread.start()
