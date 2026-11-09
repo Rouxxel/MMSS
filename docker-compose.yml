@@ -29,7 +29,7 @@ services:
       LIVE_ENABLED: ${LIVE_ENABLED:-false}
       SCENARIOS_DIR: /scenarios
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8080:8000"
     volumes:
       - mmss-data:/data
       - ./scenarios:/scenarios:ro
