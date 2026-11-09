@@ -279,6 +279,8 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
                 for change in zone_rules.process(event) + candidate_rules.process(event):
                     out.incident(change)
                     totals.incidents += 1 if change.kind == "opened" else 0
+                    if change.kind == "opened":  #Verification and the alert start as soon as the incident opens
+                        queue.enqueue(db, "verify_incident", run_id=run_id, incident_id=out.incident_ids[id(change.draft)])
                     if change.kind == "closed":  #The stay ended: queue the agent workflow for this incident
                         queue.enqueue(db, "investigate_incident", run_id=run_id, incident_id=out.incident_ids[id(change.draft)])
 

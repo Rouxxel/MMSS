@@ -15,6 +15,7 @@ acknowledges or dismisses an incident.
 """
 
 #Native imports
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -32,14 +33,14 @@ from src.models.incident import RuleTriggered
 from src.models.report import ReportFindingRef, ReportSession
 from src.orchestration import builders
 from src.orchestration.run_state import finalize_run_if_done
-from src.resources.db.models import AgentFindingRecord, IncidentRecord, ReportRecord
-from src.services import frames_service
+from src.resources.db.models import AgentFindingRecord, IncidentRecord, JobRecord, ReportRecord, VerificationRecord
+from src.services import alerts_service, frames_service, results_service
 from src.utils.custom_logger import log_handler
 from src.utils.ids import new_id
 
 AGENT_VERSIONS = {"vision_analysis": vision.VERSION, "behavior_analysis": behavior.VERSION,
                   "safety_risk_assessment": risk.VERSION, "incident_investigator": investigator.VERSION}
-STEPS = {"vision_analysis": 1, "behavior_analysis": 2, "safety_risk_assessment": 3, "incident_investigator": 4}
+STEPS = {"visual_verification": 0, "vision_analysis": 1, "behavior_analysis": 2, "safety_risk_assessment": 3, "incident_investigator": 4}
 
 
 def _store(db: DbSession, finding: AgentFinding) -> None:
@@ -55,7 +56,25 @@ def _store(db: DbSession, finding: AgentFinding) -> None:
 def _already_done(db: DbSession, incident_id: str) -> bool:
     rows = db.execute(select(AgentFindingRecord.agent_name, AgentFindingRecord.agent_version)
                       .where(AgentFindingRecord.incident_id == incident_id)).all()
-    return set(rows) == set(AGENT_VERSIONS.items())
+    return set(AGENT_VERSIONS.items()) <= set(rows)  #The verification finding may also be stored
+
+
+VERIFY_WAIT_SECONDS = 90.0  #A verify job that is running
+VERIFY_QUEUED_GRACE_SECONDS = 15.0  #A verify job nobody has claimed yet (tests set this to 0)
+
+
+def _wait_for_verification(db: DbSession, incident_id: str) -> None:
+    """A candidate's verdict feeds its priority, so wait (bounded) while its verify job is queued or running."""
+    started = time.monotonic()
+    while True:
+        status = db.execute(select(JobRecord.status).where(
+            JobRecord.incident_id == incident_id, JobRecord.type == "verify_incident",
+            JobRecord.status.in_(["queued", "running"]))).scalars().first()
+        waited = time.monotonic() - started
+        if status is None or waited >= (VERIFY_WAIT_SECONDS if status == "running" else VERIFY_QUEUED_GRACE_SECONDS):
+            return
+        db.rollback()  #Start a fresh snapshot for the next read
+        time.sleep(1.0)
 
 
 def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClient]) -> str:
@@ -65,10 +84,16 @@ def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClien
         raise ValueError("incident not found")
     if _already_done(db, incident_id):  #Never run the same agent version twice for an incident
         return incident.status
-    db.execute(delete(AgentFindingRecord).where(AgentFindingRecord.incident_id == incident_id))
+    _wait_for_verification(db, incident_id)
+    db.execute(delete(AgentFindingRecord).where(AgentFindingRecord.incident_id == incident_id,
+                                                AgentFindingRecord.agent_name != "visual_verification"))
     db.execute(delete(ReportRecord).where(ReportRecord.incident_id == incident_id))
     incident.status = "analyzing"
     db.commit()
+    db.refresh(incident)
+    verification = db.execute(select(VerificationRecord).where(VerificationRecord.incident_id == incident_id)
+                              .order_by(VerificationRecord.created_at.desc())).scalars().first()
+    verdict = verification.verdict if verification is not None else "unavailable"
 
     data = builders.load_incident_data(db, incident_id)
     complete = True
@@ -91,7 +116,7 @@ def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClien
     #Step 3: Risk (priority from code; a failure leaves the priority empty)
     risk_finding = risk.run(builders.risk_context(
         data, quality, behavior_text, not behavior_ok, not vision_ok,
-        vision_finding.recommended_next_step.value if vision_finding.recommended_next_step else None), llm)
+        vision_finding.recommended_next_step.value if vision_finding.recommended_next_step else None, verdict), llm)
     _store(db, risk_finding)
     risk_ok = risk_finding.status == AgentStatus.COMPLETED
     complete &= risk_ok
@@ -111,18 +136,20 @@ def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClien
     inv_ok = inv_finding.status == AgentStatus.COMPLETED and bool(built)
     complete &= inv_ok
     if inv_ok:
-        _store_report(db, data, built, [vision_finding, behavior_finding, risk_finding, inv_finding], priority, basis)
+        _store_report(db, data, built, [vision_finding, behavior_finding, risk_finding, inv_finding], priority, basis,
+                      results_service.to_verification(verification) if verification is not None else None)
 
     final = "awaiting_human_review" if complete else "analysis_incomplete"
     db.execute(update(IncidentRecord).where(IncidentRecord.incident_id == incident_id).values(status=final))
     db.commit()
     finalize_run_if_done(db, incident.run_id)
+    alerts_service.sync_alert(db, incident_id)  #Priority is final now: update the alert in place
     log_handler.info(f"Incident investigated incident_id={incident_id} status={final} priority={priority}")
     return final
 
 
 def _store_report(db: DbSession, data: builders.IncidentData, built: dict, findings: list[AgentFinding],
-                  priority: Optional[str], basis: Optional[str]) -> None:
+                  priority: Optional[str], basis: Optional[str], verification=None) -> None:
     """Build the report, write evidence images and update the incident's summary fields."""
     incident = data.incident
     evidence = []
@@ -145,6 +172,7 @@ def _store_report(db: DbSession, data: builders.IncidentData, built: dict, findi
         timeline=built["timeline"], rules=[RuleTriggered.model_validate(r) for r in incident.rules_triggered],
         evidence=evidence, uncertainties=built["uncertainties"],
         finding_refs=[ReportFindingRef(agent_name=f.agent_name, finding_id=f.finding_id) for f in findings],
+        verification=verification,
     )
     db.add(ReportRecord(report_id=report.report_id, incident_id=incident.incident_id,
                         body=report.model_dump(mode="json")))

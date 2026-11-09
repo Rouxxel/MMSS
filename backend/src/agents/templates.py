@@ -63,7 +63,7 @@ BEHAVIOR_CANDIDATE_ANIMAL = (
 )
 RISK_CANDIDATE = (
     "Review priority {priority} under {policy_id}: a {phrase} candidate was detected with peak confidence "
-    "{confidence}. Automated verification is not available. Priority reflects configured site rules only and does "
+    "{confidence}. Automated check: {verdict}. Priority reflects configured site rules only and does "
     "not indicate intent."
 )
 SUMMARY_CANDIDATE = (

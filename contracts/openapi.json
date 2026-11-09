@@ -4239,7 +4239,7 @@
     },
     "/api/alerts/{alert_id}/ack": {
       "post": {
-        "description": "Acknowledge an alert.",
+        "description": "Acknowledge an alert. A human decision; the incident status does not change.",
         "operationId": "acknowledge_alert",
         "parameters": [
           {

@@ -36,7 +36,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: a scripted clip shows each group with label, confidence, host object
   - _Requirements: 14.1 to 14.10_
 
-- [ ] 7. Phase 6: Verification and alerts (Nov 26 to 30), subtasks B6.1 to B6.12
+- [x] 7. Phase 6: Verification and alerts (Nov 26 to 30), subtasks B6.1 to B6.12
   - Second-opinion detector, vision client, validator, Visual Verification agent, `verify_incident` job, alert templates and dispatcher, webhook, latency measurement
   - Demo: a candidate raises an alert, the operator acknowledges, no external call without the webhook
   - _Requirements: 15.1 to 15.8_

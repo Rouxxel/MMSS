@@ -55,6 +55,7 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
         priority, policy_id = priority_for(
             rule.rule_id, measured=rule.measured_seconds, threshold=rule.threshold_seconds,
             detector_confidence=rule.peak_confidence or 0.0, label_class=rule.class_name,
+            verdict=context.verdict,
         )
         insufficient = []
         if context.evidence_quality in ("limited", "poor"):
@@ -69,7 +70,7 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
             template = templates.RISK_CANDIDATE
         template_text = template.format(
             priority=priority, policy_id=policy_id, zone=zone,
-            phrase=phrase(rule), confidence=f"{rule.peak_confidence or 0:.2f}",
+            phrase=phrase(rule), verdict=context.verdict.replace("_", " "), confidence=f"{rule.peak_confidence or 0:.2f}",
             measured=f"{rule.measured_seconds:.1f}" if rule.measured_seconds is not None else "",
             threshold=f"{rule.threshold_seconds:.1f}" if rule.threshold_seconds is not None else "",
         )

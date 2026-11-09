@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.models.system import Stats
+from src.services import alerts_service
 from src.resources.db.models import AnalysisRunRecord, EventRecord, IncidentRecord, SessionRecord, VideoRecord
 
 
@@ -33,5 +34,5 @@ def get_stats(db: DbSession) -> Stats:
             db, select(IncidentRecord.incident_id).where(IncidentRecord.status == "awaiting_human_review")),
         active_runs=_count(db, select(AnalysisRunRecord.run_id).where(
             AnalysisRunRecord.status.in_(["queued", "processing", "investigating"]), AnalysisRunRecord.mode == "file")),
-        live_runs=0, active_alerts=0, recent_activity=[],
+        live_runs=0, active_alerts=alerts_service.count_active(db), recent_activity=[],
     )

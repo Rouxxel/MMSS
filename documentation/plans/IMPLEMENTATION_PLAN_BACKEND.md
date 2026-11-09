@@ -1,4 +1,4 @@
-# MMSS Implementation Plan A: Backend
+﻿# MMSS Implementation Plan A: Backend
 
 | Field | Value |
 | --- | --- |
@@ -29,7 +29,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 | 3 | Detection, events, incidents | Nov 15 to 20 | [x] |
 | 4 | Agents, reports, review | Nov 19 to 23 | [ ] |
 | 5 | Specialist detection | Nov 24 to 28 | [ ] |
-| 6 | Verification and alerts | Nov 26 to 30 | [ ] |
+| 6 | Verification and alerts | Nov 26 to 30 | [x] |
 | 7 | Live sources | Nov 28 to Dec 1 | [ ] |
 | 8 | Hardening and delivery | Nov 30 to Dec 2 | [ ] |
 | 9 | Stretch (only if ahead) | n/a | [ ] |
@@ -270,18 +270,18 @@ Goal: animals, weapon-like candidates, fire, smoke, and hazard labels with host 
 
 Goal: a new candidate gets a second check and an alert within seconds. Nothing acts on third parties.
 
-- [ ] B6.1 Migrations `verifications` and `alerts`.
-- [ ] B6.2 `Verifier` protocol and `CropRedetectVerifier` (padded full-resolution crop, larger model). Crop writer takes `RedactedFrame` only.
-- [ ] B6.3 `VisionClient` protocol, OpenAI-compatible multimodal client, `StubVisionClient`. Rate limit and per-candidate cache. Test that non-`RedactedFrame` input is rejected (INV-17).
-- [ ] B6.4 Verification response validator (schema, length, prohibited and identity terms). Prompt `verify-v1.md`. Failure stores `unavailable`.
-- [ ] B6.5 Visual Verification agent and merge rules (disagreement gives `inconclusive`).
-- [ ] B6.6 `verify_incident` job on incident open: verification (candidate rules), provisional priority, alert step.
-- [ ] B6.7 Alert templates (pure), dispatcher, `alerts` endpoints (`GET /alerts`, `POST /alerts/{id}/ack`). Acknowledgment does not change the incident status.
-- [ ] B6.8 Optional webhook sender (default off) and a local receiver for tests. Exactly one POST with the template text.
-- [ ] B6.9 Incident detail returns `verifications` and `alerts`. Report includes the verification section.
-- [ ] B6.10 Scenarios S-12 to S-16 and S-22 with stubs. Properties P-18 to P-20. Check that a verdict cannot dismiss or create an incident (INV-19).
-- [ ] B6.11 Measure alert latency (NFR-15).
-- [ ] B6.12 Run the `mmss-safety-review` checklist on the new prompts, templates, and alert text.
+- [x] B6.1 Migrations `verifications` and `alerts`.
+- [x] B6.2 `Verifier` protocol and `CropRedetectVerifier` (padded full-resolution crop, larger model). Crop writer takes `RedactedFrame` only.
+- [x] B6.3 `VisionClient` protocol, OpenAI-compatible multimodal client, `StubVisionClient`. Rate limit and per-candidate cache. Test that non-`RedactedFrame` input is rejected (INV-17).
+- [x] B6.4 Verification response validator (schema, length, prohibited and identity terms). Prompt `verify-v1.md`. Failure stores `unavailable`.
+- [x] B6.5 Visual Verification agent and merge rules (disagreement gives `inconclusive`).
+- [x] B6.6 `verify_incident` job on incident open: verification (candidate rules), provisional priority, alert step.
+- [x] B6.7 Alert templates (pure), dispatcher, `alerts` endpoints (`GET /alerts`, `POST /alerts/{id}/ack`). Acknowledgment does not change the incident status.
+- [x] B6.8 Optional webhook sender (default off) and a local receiver for tests. Exactly one POST with the template text.
+- [x] B6.9 Incident detail returns `verifications` and `alerts`. Report includes the verification section.
+- [x] B6.10 Scenarios S-12 to S-16 and S-22 with stubs. Properties P-18 to P-20. Check that a verdict cannot dismiss or create an incident (INV-19).
+- [x] B6.11 Measure alert latency (NFR-15).
+- [x] B6.12 Run the `mmss-safety-review` checklist on the new prompts, templates, and alert text.
 
 **Phase 6 demo:** a scripted candidate opens an incident, an urgent or notice alert appears with "Automated check: ...", the operator acknowledges it, and no external request is made unless the webhook is configured.
 

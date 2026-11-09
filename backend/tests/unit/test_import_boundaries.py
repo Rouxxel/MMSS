@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-PURE_PACKAGES = ["zones", "events", "incidents", "investigation"]
+PURE_PACKAGES = ["zones", "events", "incidents", "investigation", "alerts"]
 FORBIDDEN_PREFIXES = (
     "src.llm", "src.agents", "src.orchestration", "src.resources", "src.services", "src.api_endpoints",
     "src.jobs", "src.pipeline", "src.video", "src.perception", "src.redaction",  #Except ALLOWED_PURE below

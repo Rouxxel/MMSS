@@ -39,6 +39,13 @@ TEST_DATABASE_URL = os.getenv(
 )
 
 
+@pytest.fixture(autouse=True)
+def no_verify_wait(monkeypatch):
+    """Tests run no verify worker: do not wait for queued verify jobs before investigating."""
+    from src.orchestration import orchestrator  # pylint: disable=import-outside-toplevel
+    monkeypatch.setattr(orchestrator, "VERIFY_QUEUED_GRACE_SECONDS", 0.0)
+
+
 @pytest.fixture(scope="session")
 def data_dir() -> Path:
     """Temporary data directory confined for secure_file_io."""

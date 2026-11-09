@@ -31,9 +31,10 @@ from src.models.incident import (
 )
 from src.models.finding import AgentFinding
 from src.resources.db.models import (
-    AgentFindingRecord, ReportRecord, AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord, VideoRecord,
+    AgentFindingRecord, ReportRecord, VerificationRecord, AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord, VideoRecord,
 )
-from src.services import reviews_service
+from src.models.verification import Verification
+from src.services import alerts_service, reviews_service
 from src.services.runs_service import require_run, to_run
 from src.services.sessions_service import require_session
 from src.utils.problem_details import MmssError
@@ -203,6 +204,23 @@ def list_session_incidents(db: DbSession, session_id: str, run_id: Optional[str]
     return IncidentList(items=[_summary(r, name) for r in rows])
 
 
+def to_verification(rec: VerificationRecord) -> Verification:
+    """ORM row to API model."""
+    return Verification(
+        verification_id=rec.verification_id, incident_id=rec.incident_id, method=rec.method, model=rec.model,
+        verdict=rec.verdict, confidence=rec.confidence, object_description=rec.object_description,
+        visible_evidence=rec.visible_evidence, alternative_explanations=rec.alternative_explanations,
+        evidence_frames=rec.evidence_frames, generation=rec.generation, created_at=rec.created_at,
+    )
+
+
+def verifications_for(db: DbSession, incident_id: str) -> list[Verification]:
+    """Verifications of an incident, oldest first."""
+    return [to_verification(r) for r in db.execute(
+        select(VerificationRecord).where(VerificationRecord.incident_id == incident_id)
+        .order_by(VerificationRecord.created_at)).scalars()]
+
+
 def get_incident(db: DbSession, incident_id: str) -> IncidentDetail:
     """Incident with its events. Findings, verifications, alerts and reviews arrive in later phases."""
     rec = db.get(IncidentRecord, incident_id)
@@ -218,7 +236,8 @@ def get_incident(db: DbSession, incident_id: str) -> IncidentDetail:
         .order_by(AgentFindingRecord.step)).scalars()]
     has_report = db.execute(select(ReportRecord.report_id).where(ReportRecord.incident_id == incident_id)).first()
     return IncidentDetail(
-        incident=to_incident(rec), events=events, findings=findings, verifications=[], alerts=[],
+        incident=to_incident(rec), events=events, findings=findings, verifications=verifications_for(db, incident_id),
+        alerts=alerts_service.for_incident(db, incident_id),
         reviews=reviews_service.list_reviews(db, incident_id), report_available=has_report is not None,
     )
 

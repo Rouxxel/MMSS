@@ -23,6 +23,7 @@ from src.models.report import (
     EvidenceItem, IncidentReport, ReportFindingRef, ReportRule, ReportSession, ReportSummary, TimelineEntry,
 )
 from src.models.review import Review
+from src.models.verification import Verification
 
 PRIORITY_DISCLAIMER = "Priority reflects configured site rules. It does not indicate intent."
 AUTHORIZATION_UNCERTAINTY = "The video does not establish whether the person was authorized to be in the area."
@@ -52,6 +53,7 @@ def build_report(
     priority: Optional[str], priority_basis: Optional[str], summary: str, summary_provenance: GenerationMethod,
     timeline: list[tuple[EventView, str]], rules: list[RuleTriggered],
     evidence: list[tuple[str, int, float, str]], finding_refs: list[ReportFindingRef], uncertainties: list[str],
+    verification: Optional[Verification] = None,
 ) -> IncidentReport:
     """Build the report model. ``evidence`` items are (run_id, frame_number, timestamp, caption)."""
     return IncidentReport(
@@ -67,7 +69,7 @@ def build_report(
         ) for r in rules],
         evidence=[EvidenceItem(run_id=run_id, frame_number=frame, video_timestamp_seconds=ts, caption=caption)
                   for run_id, frame, ts, caption in evidence],
-        agent_findings=finding_refs, uncertainties=uncertainties,
+        agent_findings=finding_refs, uncertainties=uncertainties, verification=verification,
     )
 
 
@@ -106,6 +108,13 @@ def render_markdown(report: IncidentReport) -> str:
     lines += ["", "## Evidence frames (Observed)", ""]
     lines += [f"- {e.caption}: frame {e.frame_number} at {format_time(e.video_timestamp_seconds)}"
               for e in report.evidence]
+    if report.verification is not None:
+        check = report.verification
+        method = "AI interpretation" if check.method.value == "vlm" else "Observed"
+        lines += ["", f"## Automated check ({method})", "", f"Verdict: {check.verdict.value.replace('_', ' ')}"]
+        if check.object_description:
+            lines.append(check.object_description)
+        lines += [f"- {text}" for text in check.visible_evidence]
     lines += ["", "## Uncertainties", ""] + [f"- {u}" for u in report.uncertainties]
     lines += ["", "## Human review (Human decision)", ""]
     lines += [f"- {_review_line(r)}" for r in report.human_review] or ["- No review recorded yet."]

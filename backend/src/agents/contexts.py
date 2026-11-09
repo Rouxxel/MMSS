@@ -83,6 +83,7 @@ class RiskContext(Context):
     behavior_failed: bool = False
     vision_failed: bool = False
     recommended_by_vision: Optional[str] = None
+    verdict: str = "unavailable"  #Automated check of a candidate (confirmed, not_confirmed, inconclusive, unavailable)
 
 
 class InvestigatorContext(Context):

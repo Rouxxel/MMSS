@@ -37,6 +37,9 @@ from src.redaction.factory import build_redactor
 from src.resources.db.models import JobRecord
 from src.resources.db.session import get_session_factory
 from src.utils.custom_logger import log_handler
+from src.verification.service import verify_incident
+from src.verification.verifiers import build_second_opinion, build_vision_client
+from src.verification.vision_client import AnswerCache, RateLimiter
 from src.utils.secure_file_io import set_allowed_root
 
 POLL_SECONDS = 1.0
@@ -76,6 +79,27 @@ def handle_investigate_incident(job: JobRecord) -> str:
     return "succeeded"
 
 
+@lru_cache(maxsize=1)
+def cached_second_opinion():
+    """The second-opinion detector is built once per process."""
+    return build_second_opinion()
+
+
+@lru_cache(maxsize=1)
+def cached_vision():
+    """The vision client (None unless enabled), with a shared rate limiter and answer cache."""
+    settings = get_settings()
+    return build_vision_client(), RateLimiter(settings.vlm_max_calls_per_minute), AnswerCache()
+
+
+def handle_verify_incident(job: JobRecord) -> str:
+    """Verify a candidate with a second opinion and create the incident's alert."""
+    client, limiter, cache = cached_vision()
+    with _session() as db:
+        verify_incident(db, job.incident_id, cached_second_opinion(), client, limiter, cache)
+    return "succeeded"
+
+
 def handle_stub(job: JobRecord) -> str:
     """Job types that arrive in later phases."""
     log_handler.warning(f"Job type not implemented yet job_id={job.job_id} type={job.type}")
@@ -84,7 +108,7 @@ def handle_stub(job: JobRecord) -> str:
 
 HANDLERS: dict[str, Callable[[JobRecord], str]] = {
     "analyze_run": handle_analyze_run,
-    "verify_incident": handle_stub,
+    "verify_incident": handle_verify_incident,
     "investigate_incident": handle_investigate_incident,
     "live_run": handle_stub,
 }

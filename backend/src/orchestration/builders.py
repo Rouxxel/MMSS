@@ -56,6 +56,23 @@ def event_view(rec: EventRecord, zone_names: dict[str, str]) -> EventView:
     )
 
 
+def candidate_rows(db: DbSession, incident: IncidentRecord, frame_numbers: list[int], width: int,
+                   height: int) -> dict[int, DetectionRecord]:
+    """Per frame, the most confident detection that belongs to the candidate incident's subject."""
+    rule = incident.rules_triggered[0]
+    rows = db.execute(select(DetectionRecord).where(
+        DetectionRecord.run_id == incident.run_id, DetectionRecord.object_group == rule.get("object_group"),
+        DetectionRecord.class_name == rule.get("class_name"), DetectionRecord.frame_number.in_(frame_numbers)
+    ).order_by(DetectionRecord.confidence.desc())).scalars().all()
+    out: dict[int, DetectionRecord] = {}
+    for row in rows:
+        key = candidate_key(row.object_group, row.class_name, row.track_id, PixelBox(row.x1, row.y1, row.x2, row.y2),
+                            width, height)
+        if key == incident.subject_key:
+            out.setdefault(row.frame_number, row)
+    return out
+
+
 def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
     """Load incident, run, session, events and the frame samples of the stay."""
     incident = db.get(IncidentRecord, incident_id)
@@ -92,16 +109,7 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
     candidate = bool(rules) and rules[0].rule_id in ("weapon_candidate", "fire_or_smoke", "hazard_label",
                                                       "animal_presence")
     if candidate:  #Detections of the same group and class whose key matches the incident's subject
-        rows_d = db.execute(select(DetectionRecord).where(
-            DetectionRecord.run_id == incident.run_id, DetectionRecord.object_group == rules[0].object_group,
-            DetectionRecord.class_name == rules[0].class_name, DetectionRecord.frame_number.in_(frame_numbers)
-        ).order_by(DetectionRecord.confidence.desc())).scalars().all()
-        detections = {}
-        for d in rows_d:
-            key = candidate_key(d.object_group, d.class_name, d.track_id, PixelBox(d.x1, d.y1, d.x2, d.y2),
-                                video.width, video.height)
-            if key == incident.subject_key:
-                detections.setdefault(d.frame_number, d)
+        detections = candidate_rows(db, incident, frame_numbers, video.width, video.height)
     else:
         detections = {d.frame_number: d for d in db.execute(
             select(DetectionRecord).where(DetectionRecord.run_id == incident.run_id,
@@ -147,10 +155,11 @@ def behavior_context(data: IncidentData, quality: str, uncertainties: list[str])
 
 
 def risk_context(data: IncidentData, quality: str, behavior_text: Optional[str], behavior_failed: bool,
-                 vision_failed: bool, vision_next_step: Optional[str]) -> RiskContext:
+                 vision_failed: bool, vision_next_step: Optional[str],
+                 verdict: str = "unavailable") -> RiskContext:
     """Rule data plus the earlier findings' outcome."""
     return RiskContext(evidence_quality=quality, behavior_summary=behavior_text, behavior_failed=behavior_failed,
-                       vision_failed=vision_failed, recommended_by_vision=vision_next_step, **_base(data))
+                       vision_failed=vision_failed, recommended_by_vision=vision_next_step, verdict=verdict, **_base(data))
 
 
 def investigator_context(data: IncidentData, uncertainties: list[str], gap_flagged: bool, priority: Optional[str],

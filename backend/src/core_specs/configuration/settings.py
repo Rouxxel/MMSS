@@ -85,6 +85,7 @@ class Settings(BaseSettings):
     confirm_k: int = 3
     confirm_m: int = 5
     verify_crop_redetect: bool = True
+    verify_model: str = "rfdetr-small"  #Second-opinion detector; falls back to the nano weights
     vlm_base_url: str = ""
     vlm_api_key: SecretStr = SecretStr("")
     vlm_model: str = ""
