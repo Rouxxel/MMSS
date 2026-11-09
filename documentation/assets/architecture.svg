@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>MMSS system architecture</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <linearGradient id="gBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+    <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+    <linearGradient id="gPurple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+    <linearGradient id="gOrange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+    <linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset="1" stop-color="#15803d"/></linearGradient>
+    <linearGradient id="gRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#b91c1c"/></linearGradient>
+  </defs>
+  <rect width="960" height="520" rx="16" fill="#0f172a"/>
+  <text x="480" y="38" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="700">MMSS System Architecture</text>
+  <text x="480" y="60" text-anchor="middle" fill="#94a3b8" font-size="13">Local-first, privacy-by-default video intelligence</text>
+
+  <!-- Inputs -->
+  <rect x="30" y="100" width="170" height="70" rx="10" fill="url(#gBlue)"/>
+  <text x="115" y="130" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Video Upload</text>
+  <text x="115" y="150" text-anchor="middle" fill="#dbeafe" font-size="12">prerecorded files</text>
+
+  <rect x="30" y="200" width="170" height="70" rx="10" fill="url(#gBlue)" opacity="0.85"/>
+  <text x="115" y="230" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Live Source</text>
+  <text x="115" y="250" text-anchor="middle" fill="#dbeafe" font-size="12">RTSP · opt-in, off by default</text>
+
+  <rect x="30" y="300" width="170" height="70" rx="10" fill="#1e293b" stroke="#64748b" stroke-dasharray="5 4"/>
+  <text x="115" y="330" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">Scenario + Zones</text>
+  <text x="115" y="350" text-anchor="middle" fill="#94a3b8" font-size="12">rules, thresholds</text>
+
+  <!-- API -->
+  <rect x="260" y="150" width="170" height="130" rx="12" fill="url(#gTeal)"/>
+  <text x="345" y="185" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">FastAPI</text>
+  <text x="345" y="206" text-anchor="middle" fill="#ccfbf1" font-size="12">REST · OpenAPI contract</text>
+  <text x="345" y="226" text-anchor="middle" fill="#ccfbf1" font-size="12">Pydantic v2 models</text>
+  <text x="345" y="246" text-anchor="middle" fill="#ccfbf1" font-size="12">rate limiting</text>
+
+  <!-- DB -->
+  <rect x="260" y="340" width="170" height="80" rx="12" fill="url(#gPurple)"/>
+  <text x="345" y="372" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">PostgreSQL 17</text>
+  <text x="345" y="394" text-anchor="middle" fill="#ede9fe" font-size="12">data · job queue</text>
+
+  <!-- Worker -->
+  <rect x="500" y="110" width="200" height="310" rx="14" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+  <text x="600" y="137" text-anchor="middle" fill="#fdba74" font-size="15" font-weight="700">Worker (analysis)</text>
+  <rect x="520" y="152" width="160" height="46" rx="8" fill="url(#gRed)"/>
+  <text x="600" y="173" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Redaction</text>
+  <text x="600" y="189" text-anchor="middle" fill="#fee2e2" font-size="11">faces + plates, fail-closed</text>
+  <rect x="520" y="208" width="160" height="46" rx="8" fill="url(#gOrange)"/>
+  <text x="600" y="229" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Detector bank</text>
+  <text x="600" y="245" text-anchor="middle" fill="#ffedd5" font-size="11">RF-DETR · ByteTrack</text>
+  <rect x="520" y="264" width="160" height="46" rx="8" fill="url(#gOrange)" opacity="0.9"/>
+  <text x="600" y="285" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Events + Rules</text>
+  <text x="600" y="301" text-anchor="middle" fill="#ffedd5" font-size="11">zones · dwell · candidates</text>
+  <rect x="520" y="320" width="160" height="46" rx="8" fill="url(#gGreen)"/>
+  <text x="600" y="341" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Agents</text>
+  <text x="600" y="357" text-anchor="middle" fill="#dcfce7" font-size="11">deterministic core + optional LLM</text>
+  <text x="600" y="395" text-anchor="middle" fill="#94a3b8" font-size="11">CPU-friendly · offline capable</text>
+
+  <!-- Outputs -->
+  <rect x="760" y="110" width="170" height="70" rx="10" fill="url(#gBlue)"/>
+  <text x="845" y="140" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Operator UI</text>
+  <text x="845" y="160" text-anchor="middle" fill="#dbeafe" font-size="12">dashboard · review</text>
+
+  <rect x="760" y="210" width="170" height="70" rx="10" fill="url(#gGreen)"/>
+  <text x="845" y="240" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Incident Reports</text>
+  <text x="845" y="260" text-anchor="middle" fill="#dcfce7" font-size="12">timeline · evidence</text>
+
+  <rect x="760" y="310" width="170" height="70" rx="10" fill="url(#gRed)"/>
+  <text x="845" y="340" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Alerts</text>
+  <text x="845" y="360" text-anchor="middle" fill="#fee2e2" font-size="12">in-app · optional webhook</text>
+
+  <rect x="760" y="410" width="170" height="60" rx="10" fill="#1e293b" stroke="#64748b" stroke-dasharray="5 4"/>
+  <text x="845" y="436" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Optional LLM / VLM</text>
+  <text x="845" y="454" text-anchor="middle" fill="#94a3b8" font-size="11">redacted data only</text>
+
+  <!-- Arrows -->
+  <g stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M200 135 L260 190"/>
+    <path d="M200 235 L260 225"/>
+    <path d="M200 335 L260 260"/>
+    <path d="M345 280 L345 340"/>
+    <path d="M430 215 L500 215"/>
+    <path d="M430 380 L500 380"/>
+    <path d="M700 145 L760 145"/>
+    <path d="M700 245 L760 245"/>
+    <path d="M700 345 L760 345"/>
+    <path d="M700 390 L760 430" stroke-dasharray="5 4"/>
+  </g>
+</svg>

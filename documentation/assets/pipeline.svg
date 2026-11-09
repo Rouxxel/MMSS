@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>MMSS detection and escalation pipeline</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="960" height="330" rx="16" fill="#0f172a"/>
+  <text x="480" y="36" text-anchor="middle" fill="#f8fafc" font-size="20" font-weight="700">Detection and Escalation Ladder</text>
+  <text x="480" y="56" text-anchor="middle" fill="#94a3b8" font-size="12">Every stage narrows the candidates. A human makes the final call.</text>
+
+  <g font-size="13" font-weight="700" fill="#fff" text-anchor="middle">
+    <rect x="20" y="90" width="130" height="90" rx="10" fill="#2563eb"/>
+    <text x="85" y="125">1. Frames</text><text x="85" y="145" font-size="11" font-weight="400" fill="#dbeafe">sampled at fps</text><text x="85" y="162" font-size="11" font-weight="400" fill="#dbeafe">+ redacted</text>
+
+    <rect x="168" y="90" width="130" height="90" rx="10" fill="#0d9488"/>
+    <text x="233" y="125">2. Detect</text><text x="233" y="145" font-size="11" font-weight="400" fill="#ccfbf1">detector bank</text><text x="233" y="162" font-size="11" font-weight="400" fill="#ccfbf1">RF-DETR</text>
+
+    <rect x="316" y="90" width="130" height="90" rx="10" fill="#7c3aed"/>
+    <text x="381" y="125">3. Track</text><text x="381" y="145" font-size="11" font-weight="400" fill="#ede9fe">ByteTrack</text><text x="381" y="162" font-size="11" font-weight="400" fill="#ede9fe">k of m confirm</text>
+
+    <rect x="464" y="90" width="130" height="90" rx="10" fill="#ea580c"/>
+    <text x="529" y="125">4. Rules</text><text x="529" y="145" font-size="11" font-weight="400" fill="#ffedd5">zones, dwell,</text><text x="529" y="162" font-size="11" font-weight="400" fill="#ffedd5">candidates</text>
+
+    <rect x="612" y="90" width="130" height="90" rx="10" fill="#d97706"/>
+    <text x="677" y="125">5. Verify</text><text x="677" y="145" font-size="11" font-weight="400" fill="#fef3c7">2nd detector</text><text x="677" y="162" font-size="11" font-weight="400" fill="#fef3c7">optional VLM</text>
+
+    <rect x="760" y="90" width="130" height="90" rx="10" fill="#dc2626"/>
+    <text x="825" y="125">6. Alert</text><text x="825" y="145" font-size="11" font-weight="400" fill="#fee2e2">policy-v2</text><text x="825" y="162" font-size="11" font-weight="400" fill="#fee2e2">priority table</text>
+  </g>
+  <rect x="760" y="215" width="130" height="60" rx="10" fill="#16a34a"/>
+  <text x="825" y="242" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">7. Human review</text>
+  <text x="825" y="260" text-anchor="middle" fill="#dcfce7" font-size="11">operator decides</text>
+
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M150 135 L168 135"/><path d="M298 135 L316 135"/><path d="M446 135 L464 135"/>
+    <path d="M594 135 L612 135"/><path d="M742 135 L760 135"/>
+    <path d="M825 180 L825 215"/>
+  </g>
+
+  <rect x="20" y="215" width="700" height="80" rx="10" fill="#1e293b" stroke="#334155"/>
+  <text x="40" y="242" fill="#f1f5f9" font-size="13" font-weight="700">Guarantees</text>
+  <text x="40" y="264" fill="#cbd5e1" font-size="12">• Models never scan every frame; local trained detectors do.</text>
+  <text x="40" y="282" fill="#cbd5e1" font-size="12">• A model verdict feeds a fixed policy table and cannot create or dismiss an incident.</text>
+</svg>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>MMSS runtime agents</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="960" height="400" rx="16" fill="#0f172a"/>
+  <text x="480" y="36" text-anchor="middle" fill="#f8fafc" font-size="20" font-weight="700">Runtime Agents: Deterministic Core, Optional Model Layer</text>
+  <text x="480" y="56" text-anchor="middle" fill="#94a3b8" font-size="12">Orchestrator is plain Python. Agents run in sequence when an incident closes.</text>
+
+  <rect x="20" y="80" width="920" height="60" rx="10" fill="#1e293b" stroke="#d97706" stroke-width="2"/>
+  <text x="40" y="106" fill="#fbbf24" font-size="13" font-weight="700">Fast path · incident opens</text>
+  <text x="40" y="126" fill="#cbd5e1" font-size="12">Visual Verification → provisional priority → alert (no model decides)</text>
+  <rect x="640" y="92" width="280" height="36" rx="8" fill="#d97706"/>
+  <text x="780" y="115" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Visual Verification Agent</text>
+
+  <text x="20" y="175" fill="#94a3b8" font-size="13" font-weight="700">Full path · sequence closes</text>
+  <g text-anchor="middle" fill="#fff">
+    <rect x="20" y="190" width="200" height="110" rx="12" fill="#2563eb"/>
+    <text x="120" y="220" font-size="14" font-weight="700">Vision Analysis</text>
+    <text x="120" y="244" font-size="11" fill="#dbeafe">coverage, gaps, confidence</text>
+    <text x="120" y="262" font-size="11" fill="#dbeafe">evidence quality</text>
+    <text x="120" y="284" font-size="11" fill="#bfdbfe">no model</text>
+
+    <rect x="260" y="190" width="200" height="110" rx="12" fill="#0d9488"/>
+    <text x="360" y="220" font-size="14" font-weight="700">Behavior Analysis</text>
+    <text x="360" y="244" font-size="11" fill="#ccfbf1">event pattern match</text>
+    <text x="360" y="262" font-size="11" fill="#ccfbf1">exit reason, excess dwell</text>
+    <text x="360" y="284" font-size="11" fill="#99f6e4">+ LLM narrative</text>
+
+    <rect x="500" y="190" width="200" height="110" rx="12" fill="#7c3aed"/>
+    <text x="600" y="220" font-size="14" font-weight="700">Safety &amp; Risk</text>
+    <text x="600" y="244" font-size="11" fill="#ede9fe">policy-v2 priority table</text>
+    <text x="600" y="262" font-size="11" fill="#ede9fe">insufficient evidence list</text>
+    <text x="600" y="284" font-size="11" fill="#ddd6fe">+ LLM explanation</text>
+
+    <rect x="740" y="190" width="200" height="110" rx="12" fill="#16a34a"/>
+    <text x="840" y="220" font-size="14" font-weight="700">Incident Investigator</text>
+    <text x="840" y="244" font-size="11" fill="#dcfce7">timeline, evidence frames</text>
+    <text x="840" y="262" font-size="11" fill="#dcfce7">report assembly</text>
+    <text x="840" y="284" font-size="11" fill="#bbf7d0">+ LLM summary</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M220 245 L260 245"/><path d="M460 245 L500 245"/><path d="M700 245 L740 245"/>
+  </g>
+
+  <rect x="20" y="326" width="920" height="52" rx="10" fill="#1e293b" stroke="#dc2626"/>
+  <text x="40" y="349" fill="#fca5a5" font-size="13" font-weight="700">Grounding validator</text>
+  <text x="40" y="367" fill="#cbd5e1" font-size="12">LLM text is accepted only if event, track, time and frame references are allowed and no prohibited or identity language appears. Otherwise: template fallback.</text>
+</svg>
