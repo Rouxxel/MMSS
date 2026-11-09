@@ -17,7 +17,12 @@ RUN apt-get update && apt-get install -y \
 
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+# rfdetr pulls in the GUI build of OpenCV, which needs system libraries the slim image lacks.
+# Keep only the headless build.
+RUN pip install --no-cache-dir --user -r requirements.txt \
+    && pip uninstall -y opencv-python \
+    && pip install --no-cache-dir --user --force-reinstall --no-deps opencv-python-headless==5.0.0.93 \
+    && python -c "import torch; assert torch.cuda.is_available() is False and torch.version.cuda is None"
 
 # Production stage
 FROM python:3.12-slim
@@ -42,8 +47,8 @@ COPY . .
 # Face detector weights (verified by SHA-256) are baked into the image so the demo works offline
 RUN python scripts/download_weights.py --dest /models
 
-# Create logs and data directories
-RUN mkdir -p logs /data && chown -R appuser:appuser logs /data
+# Create logs, data and model directories
+RUN mkdir -p logs /data /models && chown -R appuser:appuser logs /data /models /home/appuser
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
@@ -51,6 +56,7 @@ ENV PYTHONUNBUFFERED=1
 ENV HOST=0.0.0.0
 ENV DATA_DIR=/data
 ENV FACE_MODEL_PATH=/models/yunet.onnx
+ENV MODELS_DIR=/models
 ENV PYTHONPATH=/app
 ENV PATH=/home/appuser/.local/bin:$PATH
 
@@ -59,6 +65,9 @@ RUN chown -R appuser:appuser /app
 
 # Switch to non-root user
 USER appuser
+
+# Detector weights (verified by SHA-256) are baked into the image; nothing downloads at runtime
+RUN python scripts/download_weights.py --dest /models --detector
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \

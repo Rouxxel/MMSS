@@ -1,0 +1,13 @@
+{
+  "detectors": [
+    {
+      "name": "general",
+      "adapter": "rfdetr_coco",
+      "model": "rfdetr-nano",
+      "weights": "rf-detr-nano.pth",
+      "weights_sha256": "d8d6b9ee57d4d0ed2b1f305163624712a0532cb7bce0c747317984fc5457440d",
+      "groups": ["person", "animal", "vehicle", "bladed_candidate", "blunt_candidate"],
+      "every_n_frames": 1
+    }
+  ]
+}

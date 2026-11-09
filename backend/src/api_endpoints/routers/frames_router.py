@@ -38,6 +38,8 @@ def get_frame(
     db: DbSession = Depends(get_db),
 ) -> Response:
     """A stored sampled frame of the run (faces and plates already pixelated)."""
-    #Annotated frames need detections and arrive with the detector (Phase 3); until then the plain frame is returned.
-    _ = (annotated, track_id)
-    return Response(content=frames_service.get_run_frame(db, run_id, frame_number), media_type="image/jpeg")
+    if annotated:
+        data = frames_service.get_annotated_frame(db, run_id, frame_number, track_id)
+    else:
+        data = frames_service.get_run_frame(db, run_id, frame_number)
+    return Response(content=data, media_type="image/jpeg")

@@ -165,6 +165,10 @@ Definitions:
 - **Stay duration:** `exit_timestamp - entry_timestamp`.
 - **Dwell event:** emitted once per stay, at the first sampled frame where dwell is greater than or equal to the threshold while the state is `Inside`. If the threshold is crossed while `ExitingPending`, hold the event: emit it with its own timestamp if the track returns inside, or if the exit is confirmed at a timestamp not earlier than the held one. Otherwise drop it (the stay was shorter than the threshold).
 - Defaults: `entry_confirm_frames = 2`, `exit_confirm_frames = 2`.
+- **Unobserved frames:** a frame where the track is not seen neither confirms nor breaks a pending entry or exit run. The lifecycle (`track_lost_timeout_seconds`) decides when the track is lost.
+- **Dwell crossed during an exit (gap G-2, resolved):** if the threshold is reached while the machine is `ExitingPending`, the dwell event is held. It is emitted if the track returns to `Inside`, or if the exit is confirmed at a time not earlier than the held time (the dwell time then equals the exit time and sorts before the exit). Otherwise it is dropped, because the stay ended before the threshold.
+- **Event numbering (gap G-1, resolved):** entries, exits and lost-track exits are discovered after the frames they refer to. The emitter holds events back and releases an event only when its timestamp is strictly below a watermark: the minimum of the current frame time, the start of every pending entry or exit run, and the last-seen time of every track that is unseen but not yet declared lost. Sequence numbers are assigned at release, in the order `(timestamp, event type order, track_id, zone_id)`, so `sequence` order equals sort order (INV-2) and `after_sequence` polling never misses a late event. Events appear about one sampled frame late. At the end of the run everything is released.
+- **Anonymous track IDs:** the tracker never reuses an ID within a run. IDs from the per-group trackers are mapped to run-wide sequential numbers (1, 2, 3, ...).
 
 ### 5.3 Incident rules
 

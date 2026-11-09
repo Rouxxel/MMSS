@@ -7,8 +7,7 @@
 ### @date 2026
 #############################################################################
 
-Dashboard totals. Runs, events and incidents arrive in later phases and are zero
-until then.
+Dashboard totals. Alerts and live runs arrive in later phases and are zero until then.
 """
 
 #Third-party imports
@@ -17,14 +16,22 @@ from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.models.system import Stats
-from src.resources.db.models import SessionRecord, VideoRecord
+from src.resources.db.models import AnalysisRunRecord, EventRecord, IncidentRecord, SessionRecord, VideoRecord
+
+
+def _count(db: DbSession, stmt) -> int:
+    return db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
 
 
 def get_stats(db: DbSession) -> Stats:
     """Totals for the Overview page."""
-    sessions = db.execute(select(func.count()).select_from(SessionRecord)).scalar_one()
-    videos = db.execute(select(func.count()).select_from(VideoRecord)).scalar_one()
     return Stats(
-        sessions=sessions, videos_processed=videos, events=0, incidents_awaiting_review=0,
-        active_runs=0, live_runs=0, active_alerts=0, recent_activity=[],
+        sessions=_count(db, select(SessionRecord.session_id)),
+        videos_processed=_count(db, select(VideoRecord.video_id)),
+        events=_count(db, select(EventRecord.event_id)),
+        incidents_awaiting_review=_count(
+            db, select(IncidentRecord.incident_id).where(IncidentRecord.status == "awaiting_human_review")),
+        active_runs=_count(db, select(AnalysisRunRecord.run_id).where(
+            AnalysisRunRecord.status.in_(["queued", "processing", "investigating"]), AnalysisRunRecord.mode == "file")),
+        live_runs=0, active_alerts=0, recent_activity=[],
     )

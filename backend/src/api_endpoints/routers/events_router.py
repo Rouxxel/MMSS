@@ -13,14 +13,16 @@ service will (B3.9).
 """
 
 #Third-party imports
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.api_endpoints.routers.shared import ERROR_RESPONSES
-from src.models.enums import EventType, ObjectGroup, RunStatus
+from src.models.enums import EventType, ObjectGroup
 from src.models.event import EventList
 from src.models.id_types import RunId, SessionId, ZoneId
-from src.services import contract_stubs
+from src.resources.db.session import get_db
+from src.services import results_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -41,15 +43,9 @@ def list_events(
     track_id: int | None = Query(default=None, ge=0),
     zone_id: ZoneId | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=200),
+    db: DbSession = Depends(get_db),
 ) -> EventList:
     """Events with `sequence > after_sequence`, ordered by sequence."""
-    items = [
-        e for e in contract_stubs.events()
-        if e.sequence > after_sequence
-        and (event_type is None or e.event_type == event_type)
-        and (object_group is None or e.object_type == object_group)
-        and (track_id is None or e.track_id == track_id)
-        and (zone_id is None or e.zone_id == zone_id)
-    ][:limit]
-    last = max((e.sequence for e in items), default=after_sequence)
-    return EventList(items=items, last_sequence=last, run_status=RunStatus.PROCESSING)
+    return results_service.list_events(
+        db, session_id, run_id, after_sequence, limit, event_type, object_group, track_id, zone_id,
+    )

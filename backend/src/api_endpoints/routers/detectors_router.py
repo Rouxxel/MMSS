@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 
 #Other files imports
 from src.models.system import DetectorList
-from src.services import contract_stubs
+from src.services import detectors_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -29,4 +29,4 @@ router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]])
 @SlowLimiter.limit(limit_for("detectors", "list"))
 def list_detectors(request: Request) -> DetectorList:
     """List detector adapters and their availability."""
-    return DetectorList(items=contract_stubs.detectors())
+    return DetectorList(items=detectors_service.list_detectors())

@@ -19,6 +19,7 @@ from typing import Optional
 
 #Third-party imports
 import cv2
+import numpy as np
 
 #Other files imports
 from src.redaction.types import PixelBox, RedactedFrame, require_redacted
@@ -73,10 +74,15 @@ def read_frame(session_id: str, run_id: str, frame_number: int) -> Optional[byte
 
 
 def write_evidence(session_id: str, run_id: str, frame: RedactedFrame, track_id: int,
-                   box: Optional[PixelBox] = None) -> Path:
+                   box: Optional[PixelBox] = None,
+                   zone_polygon: Optional[list[tuple[float, float]]] = None) -> Path:
     """Store an evidence image: the redacted frame with the tracked box drawn on a copy."""
     redacted = require_redacted(frame)
     annotated = redacted.image.copy()
+    if zone_polygon:
+        height, width = annotated.shape[:2]
+        points = np.array([[round(x * width), round(y * height)] for x, y in zone_polygon], dtype=np.int32)
+        cv2.polylines(annotated, [points], True, (255, 160, 0), 2)
     if box is not None:
         cv2.rectangle(annotated, (int(box.x1), int(box.y1)), (int(box.x2), int(box.y2)), (0, 215, 255), 2)
     ok, buffer = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])

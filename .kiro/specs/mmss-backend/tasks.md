@@ -19,7 +19,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: a run on the clip saves blurred frames, progress moves, cancel works
   - _Requirements: 3.1, 3.2, 6.1 to 6.7, 13.1 to 13.7_
 
-- [ ] 4. Phase 3: Detection, events, incidents (Nov 15 to 20), subtasks B3.1 to B3.13
+- [x] 4. Phase 3: Detection, events, incidents (Nov 15 to 20), subtasks B3.1 to B3.13
   - Detector bank and `general` adapter, benchmark spike, per-group trackers, pipeline wiring, detections endpoint, zone state machine, event emitter with watermark, zone incident rules, policy P-1 to P-3
   - Resolve spec gaps G-1 and G-2 with failing tests first
   - Demo: boxes, events at the expected times, one open incident on the demo clip

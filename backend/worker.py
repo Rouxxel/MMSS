@@ -15,6 +15,7 @@ job types are stubs until their phases.
 
 #Native imports
 import signal
+from functools import lru_cache
 import threading
 import time
 from typing import Callable
@@ -27,6 +28,8 @@ load_dotenv()
 from src.core_specs.configuration.settings import get_settings
 from src.jobs import queue
 from src.jobs.heartbeat import HeartbeatThread
+from src.perception.bank import build_bank
+from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
 from src.redaction.factory import build_redactor
 from src.resources.db.models import JobRecord
@@ -44,13 +47,23 @@ def _session():
     return get_session_factory()()
 
 
+@lru_cache(maxsize=1)
+def cached_bank():
+    """The detector bank is built once per process so the model loads only once."""
+    return build_bank()
+
+
 def handle_analyze_run(job: JobRecord) -> str:
     """Process an analyze_run job. Returns the job's final status."""
     try:
         redactor = build_redactor()
     except Exception as exc:  # pylint: disable=broad-exception-caught
         raise RuntimeError("The face model could not be loaded; the run cannot start.") from exc
-    final = run_analysis(_session, job.run_id, job.job_id, redactor)
+    bank = cached_bank()
+    final = run_analysis(
+        _session, job.run_id, job.job_id, redactor, bank,
+        lambda cfg: ByteTrackAdapter(cfg.sampling_fps, cfg.confidence_threshold, cfg.track_lost_timeout_seconds),
+    )
     return "cancelled" if final == "cancelled" else ("succeeded" if final == "completed" else "failed")
 
 

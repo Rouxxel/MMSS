@@ -22,14 +22,13 @@ from sqlalchemy.orm import Session as DbSession
 #Other files imports
 from src.core_specs.configuration.settings import get_settings, mmss_config
 from src.jobs import queue
-from src.models.enums import ObjectGroup
 from src.models.run import (
     AlertsConfig, AnalysisRun, AnalyzeRequest, DetectorBankEntry, RedactionConfig, RedactionStats,
     RunConfig, RunCounts, RunList, RunProgress, RunStatusResponse, VerificationConfig,
 )
 from src.redaction import factory as redaction_factory
 from src.resources.db.models import AnalysisRunRecord, JobRecord, VideoRecord
-from src.services import contract_stubs
+from src.services import detectors_service
 from src.services.sessions_service import require_session
 from src.services.zones_service import zone_models
 from src.utils.custom_logger import log_handler
@@ -40,20 +39,14 @@ ACTIVE_STATUSES = ("queued", "processing", "investigating")
 
 
 def _detector_bank(requested: Optional[list[str]]) -> list[DetectorBankEntry]:
-    """Detector bank for the snapshot. Real adapters arrive in Phase 3; the stub list stands in."""
-    available = {d.name: d for d in contract_stubs.detectors()}
-    names = requested if requested is not None else [n for n, d in available.items() if d.available]
-    entries = []
-    for name in names:
-        info = available.get(name)
-        if info is None or not info.available:
-            raise MmssError("detector-unavailable", 422, f"Detector '{name}' is not available.")
-        entries.append(DetectorBankEntry(
-            name=info.name, model=info.model, groups=[ObjectGroup(g) for g in info.groups],
-            every_n_frames=info.every_n_frames,
-        ))
+    """Effective detector bank for the snapshot. Unknown or unavailable detectors are refused."""
+    try:
+        entries = detectors_service.bank_entries(requested)
+    except KeyError as exc:
+        raise MmssError("detector-unavailable", 422, f"Detector '{exc.args[0]}' is not available.") from exc
+    if not any(e.name == "general" for e in entries):
+        raise MmssError("detector-unavailable", 422, "The general detector is not available (weights missing).")
     return entries
-
 
 def build_config(db: DbSession, session_id: str, body: Optional[AnalyzeRequest], source_fps: float) -> RunConfig:
     """Snapshot of everything that influences the run."""

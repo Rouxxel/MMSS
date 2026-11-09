@@ -26,7 +26,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 | 0 | Foundation and contract | Nov 7 to 9 | [x] |
 | 1 | Sessions, video, zones | Nov 10 to 13 | [x] |
 | 2 | Jobs, sampling, redaction | Nov 12 to 16 | [x] |
-| 3 | Detection, events, incidents | Nov 15 to 20 | [ ] |
+| 3 | Detection, events, incidents | Nov 15 to 20 | [x] |
 | 4 | Agents, reports, review | Nov 19 to 23 | [ ] |
 | 5 | Specialist detection | Nov 24 to 28 | [ ] |
 | 6 | Verification and alerts | Nov 26 to 30 | [ ] |
@@ -202,22 +202,22 @@ Goal: person detection and zone incidents work end to end. The zone demo reaches
 
 ### Models and detector bank
 
-- [ ] B3.1 Add pinned `rfdetr`, CPU `torch` and `torchvision` (extra index), `supervision`, `trackers`. Build step downloads weights. Create `backend/MODEL_LICENSES.md`. Check `torch.cuda.is_available()` is false in the image.
-- [ ] B3.2 `Detector` protocol, class registry binding, `RFDetrAdapter` for `general` (person, animal, vehicle, COCO knife and bat as low-trust). Filter by registry. Scale boxes back. Multi-group `FakeDetector`.
-- [ ] B3.3 Detector bank: `config/detector_bank.json` loader, schedules, class-wise NMS merge, availability flags. `GET /api/detectors`.
-- [ ] B3.4 **Spike.** `scripts/benchmark_detector.py`: Nano and Small at widths 640 and 960, with and without redaction, inside Docker on the demo laptop. Write the table into TECH_STACK. Choose defaults for model, `INFERENCE_MAX_WIDTH`, and `DEFAULT_SAMPLING_FPS`. Check NFR-1 and NFR-13.
-- [ ] B3.5 Per-group trackers (`ByteTrackAdapter`, `PassthroughTracker`). New tracker per run. Tracker frame rate equals `sampling_fps`. Drop pending IDs.
-- [ ] B3.6 Pipeline wiring: `general` runs on the raw frame in memory, its vehicle boxes feed the redactor, the other adapters run on the `RedactedFrame`. Persist detections and track statistics (migrations `detections`, `tracks`).
-- [ ] B3.7 `GET /detections` windows (60 s max, empty frames included). Annotated frames drawn from the redacted frame and cached.
+- [x] B3.1 Add pinned `rfdetr`, CPU `torch` and `torchvision` (extra index), `supervision`, `trackers`. Build step downloads weights. Create `backend/MODEL_LICENSES.md`. Check `torch.cuda.is_available()` is false in the image.
+- [x] B3.2 `Detector` protocol, class registry binding, `RFDetrAdapter` for `general` (person, animal, vehicle, COCO knife and bat as low-trust). Filter by registry. Scale boxes back. Multi-group `FakeDetector`.
+- [x] B3.3 Detector bank: `config/detector_bank.json` loader, schedules, class-wise NMS merge, availability flags. `GET /api/detectors`.
+- [x] B3.4 **Spike.** `scripts/benchmark_detector.py`: Nano and Small at widths 640 and 960, with and without redaction, inside Docker on the demo laptop. Write the table into TECH_STACK. Choose defaults for model, `INFERENCE_MAX_WIDTH`, and `DEFAULT_SAMPLING_FPS`. Check NFR-1 and NFR-13.
+- [x] B3.5 Per-group trackers (`ByteTrackAdapter`, `PassthroughTracker`). New tracker per run. Tracker frame rate equals `sampling_fps`. Drop pending IDs.
+- [x] B3.6 Pipeline wiring: `general` runs on the raw frame in memory, its vehicle boxes feed the redactor, the other adapters run on the `RedactedFrame`. Persist detections and track statistics (migrations `detections`, `tracks`).
+- [x] B3.7 `GET /detections` windows (60 s max, empty frames included). Annotated frames drawn from the redacted frame and cached.
 
 ### Events and incidents
 
-- [ ] B3.8 Zone state machine and track lifecycle (pure). **Resolve spec gap G-2** (dwell crossed during exit-pending) with a failing test first; update ARCHITECTURE section 5.2 if needed.
-- [ ] B3.9 Event emitter with the hold-back watermark. **Resolve spec gap G-1** with a failing test first. `events` migration. `GET /events?after_sequence=` with filters (including `object_group`).
-- [ ] B3.10 Incident rules for `restricted_entry` and `prolonged_presence`, dedup constraint, upgrade, close, cancel and video-end handling. `incidents` migration. Session incidents, `/api/incidents`, and detail endpoints.
-- [ ] B3.11 `incidents/policy.py` with `priority_for` (P-1 to P-3 now, the rest in B5.9).
-- [ ] B3.12 Tests: P-2 to P-7, INV-7, P-5. Scenarios S-1, S-2, S-3, S-3b, S-3c, S-4, S-5, S-7, S-8, S-23.
-- [ ] B3.13 Import-boundary test for the pure packages.
+- [x] B3.8 Zone state machine and track lifecycle (pure). **Resolve spec gap G-2** (dwell crossed during exit-pending) with a failing test first; update ARCHITECTURE section 5.2 if needed.
+- [x] B3.9 Event emitter with the hold-back watermark. **Resolve spec gap G-1** with a failing test first. `events` migration. `GET /events?after_sequence=` with filters (including `object_group`).
+- [x] B3.10 Incident rules for `restricted_entry` and `prolonged_presence`, dedup constraint, upgrade, close, cancel and video-end handling. `incidents` migration. Session incidents, `/api/incidents`, and detail endpoints.
+- [x] B3.11 `incidents/policy.py` with `priority_for` (P-1 to P-3 now, the rest in B5.9).
+- [x] B3.12 Tests: P-2 to P-7, INV-7, P-5. Scenarios S-1, S-2, S-3, S-3b, S-3c, S-4, S-5, S-7, S-8, S-23.
+- [x] B3.13 Import-boundary test for the pure packages.
 
 **Phase 3 demo:** the demo clip produces tracked person boxes, entry, dwell and exit events at the expected times, and one open incident. Stored frames are blurred.
 

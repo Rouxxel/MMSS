@@ -12,14 +12,16 @@ video overlay. Stub data until B3.7.
 """
 
 #Third-party imports
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.api_endpoints.routers.shared import ERROR_RESPONSES
 from src.core_specs.configuration.settings import mmss_config
 from src.models.detection import DetectionsResponse
 from src.models.id_types import RunId, SessionId
-from src.services import contract_stubs
+from src.resources.db.session import get_db
+from src.services import results_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.problem_details import MmssError
 from src.utils.route_config import limit_for, resource_cfg, route_path
@@ -37,6 +39,7 @@ def list_detections(
     run_id: RunId | None = Query(default=None),
     from_seconds: float = Query(default=0.0, ge=0),
     to_seconds: float = Query(default=30.0, gt=0),
+    db: DbSession = Depends(get_db),
 ) -> DetectionsResponse:
     """Detections for the window [from_seconds, to_seconds]."""
     window = to_seconds - from_seconds
@@ -46,4 +49,4 @@ def list_detections(
             "validation", 422, f"The window must be between 0 and {max_window} seconds long.",
             errors=[{"field": "to_seconds", "message": "window too large or empty", "type": "window"}],
         )
-    return contract_stubs.detections_response()
+    return results_service.list_detections(db, session_id, run_id, from_seconds, to_seconds)

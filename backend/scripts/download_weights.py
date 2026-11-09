@@ -56,12 +56,40 @@ def download(url: str, dest: Path, expected_sha256: str) -> None:
     print(f"downloaded {dest} ({actual})")
 
 
+DETECTOR_FILENAME = "rf-detr-nano.pth"
+DETECTOR_SHA256 = "d8d6b9ee57d4d0ed2b1f305163624712a0532cb7bce0c747317984fc5457440d"
+
+
+def download_detector(dest: Path) -> None:
+    """Fetch the RF-DETR Nano checkpoint through the rfdetr package, copy it to ``dest`` and verify it."""
+    target = dest / DETECTOR_FILENAME
+    if target.is_file() and sha256_of(target) == DETECTOR_SHA256:
+        print(f"{target} already present and verified")
+        return
+    import shutil  # pylint: disable=import-outside-toplevel
+    from rfdetr import RFDETRNano  # pylint: disable=import-outside-toplevel
+    RFDETRNano()  #Downloads the checkpoint into ~/.roboflow/models on first use
+    cached = Path.home() / ".roboflow" / "models" / DETECTOR_FILENAME
+    if not cached.is_file():
+        raise SystemExit(f"checkpoint not found after download: {cached}")
+    actual = sha256_of(cached)
+    if actual != DETECTOR_SHA256:
+        raise SystemExit(f"SHA-256 mismatch for {DETECTOR_FILENAME}: expected {DETECTOR_SHA256}, got {actual}")
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(cached, target)
+    print(f"stored {target} ({actual})")
+
+
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Download MMSS model weights")
     parser.add_argument("--dest", default="models", help="target directory")
+    parser.add_argument("--detector", action="store_true", help="also fetch the RF-DETR checkpoint")
     args = parser.parse_args()
-    download(YUNET_URL, Path(args.dest) / YUNET_FILENAME, YUNET_SHA256)
+    if args.detector:
+        download_detector(Path(args.dest))
+    else:
+        download(YUNET_URL, Path(args.dest) / YUNET_FILENAME, YUNET_SHA256)
 
 
 if __name__ == "__main__":

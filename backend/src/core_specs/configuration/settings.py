@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     #Scenario presets (JSON files). Compose mounts the repo's scenarios/ folder here.
     scenarios_dir: Path = Path("../scenarios")
+    #Model weights (Docker sets MODELS_DIR=/models) and the detector bank definition
+    models_dir: Path = Path("models")
+    detector_bank: str = "config/detector_bank.json"
 
     # --- limits and defaults ---
     max_upload_mb: int = 500
@@ -62,7 +65,7 @@ class Settings(BaseSettings):
 
     # --- detection ---
     detector_model: str = "rfdetr-nano"
-    inference_max_width: int = 960
+    inference_max_width: int = 640
     face_model_path: str = "models/yunet.onnx"  #Docker sets /models/yunet.onnx
     plate_model: str = ""
     plate_fallback: str = "vehicle_lower_band"

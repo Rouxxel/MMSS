@@ -24,12 +24,17 @@ from sqlalchemy import select
 
 #Other files imports
 from src.jobs import queue
-from src.pipeline.run_analysis import run_analysis
+from src.models.enums import ObjectGroup
+from src.models.system import DetectorInfo
+from src.perception.bank import DetectorBank
+from src.perception.fake import PassthroughTracker
+from src.pipeline.run_analysis import run_analysis as _run_analysis
 from src.redaction import factory as redaction_factory
 from src.redaction.redactor import FakeRedactor
 from src.redaction.types import PixelBox
 from src.resources.db.models import AnalysisRunRecord, FrameRecord, JobRecord
 from src.resources.storage import frame_store
+from src.services import detectors_service
 
 #The "face": a noisy rectangle (x1, y1, x2, y2) that the scripted redactor must pixelate
 FACE = (16, 12, 56, 52)
@@ -44,6 +49,8 @@ ZONE = {
 def api(db_client, data_dir, monkeypatch):  # pylint: disable=unused-argument
     """Client with DB, data dir and the face model reported as available."""
     monkeypatch.setattr(redaction_factory, "face_model_available", lambda: True)
+    monkeypatch.setattr(detectors_service, "list_detectors", lambda: [DetectorInfo(
+        name="general", groups=[ObjectGroup.PERSON], model="rfdetr-nano", available=True, every_n_frames=1)])
     return db_client
 
 
@@ -71,6 +78,11 @@ def ready_session(api, mp4: bytes) -> str:
 
 def start(api, sid: str, **body):
     return api.post(f"/api/sessions/{sid}/analyze", json=body or None)
+
+
+def run_analysis(session_factory, run_id, job_id, redactor):
+    """Phase 2 behavior: no detections, only redaction and frame storage."""
+    return _run_analysis(session_factory, run_id, job_id, redactor, DetectorBank([]), lambda cfg: PassthroughTracker())
 
 
 def shared(db_session):

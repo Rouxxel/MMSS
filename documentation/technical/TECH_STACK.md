@@ -96,6 +96,27 @@ The worker is a separate process, so pushing updates would need a message channe
 - The tracker's frame rate parameter is set to the sampling rate, not the source frame rate, so that its lost-track buffer is measured correctly.
 - The detector is behind a `Detector` protocol, so tests can use a scripted fake detector and the model can be swapped later.
 
+#### 3.6.1 Detector benchmark (spike B3.4, 2026-11-09)
+
+Measured with `scripts/benchmark_detector.py` on the development laptop (CPU only, no GPU, torch 2.15 CPU, RF-DETR 1.12). Source: one 1920x1080 frame of a crowd clip with about 40 people. Times are milliseconds per frame, median over 12 frames after warm-up. The numbers are noisy because other work (Docker, builds) was running on the same machine, so read them as a ratio, not as exact values.
+
+| Model | Inference width | Detector only (ms) | Detector + face redaction (ms) |
+| --- | --- | --- | --- |
+| RF-DETR Nano | 640 | 257 | 472 (noisy; about 270 when the machine is quiet) |
+| RF-DETR Nano | 960 | 338 | 427 |
+| RF-DETR Small | 640 | 643 | 585 |
+| RF-DETR Small | 960 | 649 | 644 |
+
+Redaction alone costs about 10 to 12 ms per 1080p frame (`scripts/benchmark_redaction.py`), under 5% of the Nano detector time (NFR-13 budget: 25%).
+
+End to end in Docker (worker container, 69 sampled frames of the crowd clip at 5 fps, with detection, redaction, tracking, events and database writes): 0.43 s per sampled frame at width 640 and 0.65 s at width 960.
+
+**Decisions**
+- Default model: **RF-DETR Nano**. Small is about 2.5 times slower, with no gain that matters for a zone demo.
+- Default `INFERENCE_MAX_WIDTH`: **640**. Width 960 costs about 50% more time per frame.
+- Default `DEFAULT_SAMPLING_FPS`: stays **5**.
+- **NFR-1** (2-minute 1080p clip in 4 minutes or less): 600 sampled frames at about 0.4 s is about 240 s, right at the limit on this laptop. If the demo clip runs long, use 3 fps (about 145 s) and say so in the write-up. Re-measure on the demo machine before recording.
+
 ### 3.7 LLM integration
 
 - One `LLMClient` interface with two implementations:
@@ -148,7 +169,7 @@ Model weights are downloaded during `docker build` into the image, so no downloa
 | `DEFAULT_SAMPLING_FPS` | `5` | Default sampling rate |
 | `DEFAULT_CONFIDENCE_THRESHOLD` | `0.40` | Default detector threshold |
 | `DETECTOR_MODEL` | `rfdetr-nano` | Detector variant |
-| `INFERENCE_MAX_WIDTH` | `960` | Downscale frames to this width before inference |
+| `INFERENCE_MAX_WIDTH` | `640` | Downscale frames to this width before inference |
 | `LLM_ENABLED` | `false` | Turn LLM narratives on or off |
 | `LLM_PROVIDER` | `openai_compatible` | `openai_compatible` or `stub` |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint |

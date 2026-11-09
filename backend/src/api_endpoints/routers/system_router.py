@@ -19,7 +19,7 @@ from src.core_specs.configuration.settings import get_settings, mmss_config
 from src.models.system import (
     SystemDefaults, SystemInfo, SystemLimits, SystemRedaction,
 )
-from src.services import contract_stubs
+from src.services import detectors_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -36,7 +36,7 @@ def get_system(request: Request) -> SystemInfo:
     return SystemInfo(
         version=mmss_config["api_version"],
         tracker="bytetrack",
-        detectors=contract_stubs.detectors(),  #Placeholder until the detector bank exists (Phase 3)
+        detectors=detectors_service.list_detectors(),
         llm_enabled=settings.llm_enabled,
         llm_model=settings.llm_model_or_none,
         vlm_enabled=settings.vlm_enabled,
