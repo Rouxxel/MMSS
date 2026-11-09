@@ -25,7 +25,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 | --- | --- | --- | --- |
 | 0 | Foundation and contract | Nov 7 to 9 | [x] |
 | 1 | Sessions, video, zones | Nov 10 to 13 | [x] |
-| 2 | Jobs, sampling, redaction | Nov 12 to 16 | [ ] |
+| 2 | Jobs, sampling, redaction | Nov 12 to 16 | [x] |
 | 3 | Detection, events, incidents | Nov 15 to 20 | [ ] |
 | 4 | Agents, reports, review | Nov 19 to 23 | [ ] |
 | 5 | Specialist detection | Nov 24 to 28 | [ ] |
@@ -171,26 +171,26 @@ Goal: a run walks through sampled frames, and every stored frame is blurred. Red
 
 ### Jobs and sampling
 
-- [ ] B2.1 Migrations for `jobs`, `analysis_runs`, `frames`.
-- [ ] B2.2 `jobs/`: enqueue, claim with `FOR UPDATE SKIP LOCKED`, heartbeat thread, stale sweep, cancel flag. Tests including two competing sessions.
-- [ ] B2.3 `worker.py` with one loop per job type (`analyze_run` now; `verify_incident`, `investigate_incident`, `live_run` stubs). Starts from `backend/`.
-- [ ] B2.4 `VideoSource` protocol, `FileVideoSource`, `SyntheticVideoSource`, sampler (grab and retrieve). P-1.
-- [ ] B2.5 `POST /analyze` (409 `run-active`, `session-not-ready`, 422 `detector-unavailable`), `POST /runs/{id}/cancel`, `/status`, `/runs`. The run stores the full v0.2 config snapshot.
-- [ ] B2.6 Add the `worker` service to Compose (waits for `api` to be healthy).
+- [x] B2.1 Migrations for `jobs`, `analysis_runs`, `frames`.
+- [x] B2.2 `jobs/`: enqueue, claim with `FOR UPDATE SKIP LOCKED`, heartbeat thread, stale sweep, cancel flag. Tests including two competing sessions.
+- [x] B2.3 `worker.py` with one loop per job type (`analyze_run` now; `verify_incident`, `investigate_incident`, `live_run` stubs). Starts from `backend/`.
+- [x] B2.4 `VideoSource` protocol, `FileVideoSource`, `SyntheticVideoSource`, sampler (grab and retrieve). P-1.
+- [x] B2.5 `POST /analyze` (409 `run-active`, `session-not-ready`, 422 `detector-unavailable`), `POST /runs/{id}/cancel`, `/status`, `/runs`. The run stores the full v0.2 config snapshot.
+- [x] B2.6 Add the `worker` service to Compose (waits for `api` to be healthy).
 
 ### Redaction
 
-- [ ] B2.7 `redaction/`: `RedactedFrame` type (only `Redactor.apply()` constructs it), `Redactor`, `FakeRedactor`. **Read `mmss-redaction-privacy` first.**
-- [ ] B2.8 Pixelation with padding, minimum cell size, clipping. Test: inside changes, outside unchanged, output shape equals input shape (P-15).
-- [ ] B2.9 Face adapter with YuNet through `cv2.FaceDetectorYN`. `scripts/download_weights.py` fetches the ONNX file and checks its SHA-256. Discard landmarks.
-- [ ] B2.10 Hold frames (`REDACTION_HOLD_FRAMES`) and minimum face size. Test with a scripted miss.
-- [ ] B2.11 Plate fallback: blur the lower band of vehicle boxes. Vehicle boxes come from an injected `VehicleLocator` (fake in tests). The real binding comes in B3.6.
-- [ ] B2.12 Fail-closed: a redaction exception drops the frame and counts `frames_failed` with reason `redaction`. More than 5% fails the run. Missing face model gives `redaction-unavailable` at run start.
-- [ ] B2.13 Run `redaction_stats` (counts only). Include in `/status` and the run record.
-- [ ] B2.14 Frame store, evidence writer, and crop writer accept `RedactedFrame` only (type-checked at runtime). `GET /api/runs/{id}/frames/{n}` and `GET /preview-frame` serve redacted images.
-- [ ] B2.15 Leak test: after a scripted run, every JPEG on disk and every image response passes a check that scripted face regions are blurred (INV-13, INV-14).
-- [ ] B2.16 `redaction-guard` hook: confirm it loads and reports on a deliberate violation.
-- [ ] B2.17 Benchmark redaction cost per frame. Record it (NFR-13, 25% budget).
+- [x] B2.7 `redaction/`: `RedactedFrame` type (only `Redactor.apply()` constructs it), `Redactor`, `FakeRedactor`. **Read `mmss-redaction-privacy` first.**
+- [x] B2.8 Pixelation with padding, minimum cell size, clipping. Test: inside changes, outside unchanged, output shape equals input shape (P-15).
+- [x] B2.9 Face adapter with YuNet through `cv2.FaceDetectorYN`. `scripts/download_weights.py` fetches the ONNX file and checks its SHA-256. Discard landmarks.
+- [x] B2.10 Hold frames (`REDACTION_HOLD_FRAMES`) and minimum face size. Test with a scripted miss.
+- [x] B2.11 Plate fallback: blur the lower band of vehicle boxes. Vehicle boxes come from an injected `VehicleLocator` (fake in tests). The real binding comes in B3.6.
+- [x] B2.12 Fail-closed: a redaction exception drops the frame and counts `frames_failed` with reason `redaction`. More than 5% fails the run. Missing face model gives `redaction-unavailable` at run start.
+- [x] B2.13 Run `redaction_stats` (counts only). Include in `/status` and the run record.
+- [x] B2.14 Frame store, evidence writer, and crop writer accept `RedactedFrame` only (type-checked at runtime). `GET /api/runs/{id}/frames/{n}` and `GET /preview-frame` serve redacted images.
+- [x] B2.15 Leak test: after a scripted run, every JPEG on disk and every image response passes a check that scripted face regions are blurred (INV-13, INV-14).
+- [x] B2.16 `redaction-guard` hook: confirm it loads and reports on a deliberate violation.
+- [x] B2.17 Benchmark redaction cost per frame. Record it (NFR-13, 25% budget).
 
 **Phase 2 demo:** start a run on the demo clip with a synthetic detector. Progress moves, saved frames show blurred faces (use consented footage), cancel works.
 

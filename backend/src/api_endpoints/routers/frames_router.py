@@ -13,12 +13,14 @@ so this endpoint only serves files the redactor wrote.
 """
 
 #Third-party imports
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.api_endpoints.routers.shared import ERROR_RESPONSES, binary_response
 from src.models.id_types import RunId
-from src.services import contract_stubs
+from src.resources.db.session import get_db
+from src.services import frames_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -33,8 +35,9 @@ router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]], re
 def get_frame(
     request: Request, run_id: RunId, frame_number: int,
     annotated: bool = Query(default=False), track_id: int | None = Query(default=None, ge=0),
+    db: DbSession = Depends(get_db),
 ) -> Response:
-    """A sampled frame of the run."""
-    #PHASE 0 PLACEHOLDER: flat gray image, not derived from any video. B2.14 replaces this
-    #with bytes written by the redactor (RedactedFrame + require_redacted).
-    return Response(content=contract_stubs.TINY_JPEG, media_type="image/jpeg")
+    """A stored sampled frame of the run (faces and plates already pixelated)."""
+    #Annotated frames need detections and arrive with the detector (Phase 3); until then the plain frame is returned.
+    _ = (annotated, track_id)
+    return Response(content=frames_service.get_run_frame(db, run_id, frame_number), media_type="image/jpeg")

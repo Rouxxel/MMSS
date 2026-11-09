@@ -21,7 +21,7 @@ from src.api_endpoints.routers.shared import ERROR_RESPONSES, binary_response
 from src.models.id_types import SessionId
 from src.models.video import Video
 from src.resources.db.session import get_db
-from src.services import contract_stubs, video_service
+from src.services import frames_service, video_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -71,9 +71,9 @@ def stream_video(request: Request, session_id: SessionId, db: DbSession = Depend
 @router.get(route_path("video", "preview"), response_class=Response,
             responses=binary_response("image/jpeg", "A redacted JPEG of the nearest frame"))
 @SlowLimiter.limit(limit_for("video", "preview"))
-def get_preview_frame(request: Request, session_id: SessionId, t: float = Query(default=0.0, ge=0)) -> Response:
-    """JPEG of the frame nearest to `t` seconds."""
-    #PHASE 0 PLACEHOLDER: a flat gray image that is not derived from any video, so nothing
-    #private can leak. B2.14 must replace this with a frame that came from the redactor
-    #(RedactedFrame + require_redacted). Do not decode and return raw frames here.
-    return Response(content=contract_stubs.TINY_JPEG, media_type="image/jpeg")
+def get_preview_frame(
+    request: Request, session_id: SessionId, t: float = Query(default=0.0, ge=0),
+    db: DbSession = Depends(get_db),
+) -> Response:
+    """Redacted JPEG of the frame nearest to `t` seconds (faces and plates pixelated)."""
+    return Response(content=frames_service.preview_frame(db, session_id, t), media_type="image/jpeg")

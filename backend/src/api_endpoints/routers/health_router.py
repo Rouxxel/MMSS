@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 #Other files imports
 from src.core_specs.configuration.settings import get_settings
 from src.models.system import HealthResponse
+from src.redaction import factory as redaction_factory
 from src.resources.db.session import get_db
 from src.utils.custom_logger import log_handler
 from src.utils.limiter import limiter as SlowLimiter
@@ -48,7 +49,7 @@ def get_health(request: Request, db: Session = Depends(get_db)):
         db="ok" if db_ok else "error",
         worker_heartbeat_age_seconds=None,
         live_enabled=settings.live_ready,
-        redaction_ready=False,  #Becomes true when the face model loads (Phase 2)
+        redaction_ready=redaction_factory.face_model_available(),
     )
     if db_ok:
         return body

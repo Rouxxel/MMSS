@@ -14,7 +14,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: create a session, upload the clip, play it, apply the preset
   - _Requirements: 1.1 to 1.6, 2.1 to 2.9, 4.1 to 4.6_
 
-- [ ] 3. Phase 2: Jobs, sampling, redaction (Nov 12 to 16), subtasks B2.1 to B2.17
+- [x] 3. Phase 2: Jobs, sampling, redaction (Nov 12 to 16), subtasks B2.1 to B2.17
   - Job queue and worker, sampler, run endpoints, `RedactedFrame`, face and plate redaction, fail-closed behavior, redacted frame store and endpoints, leak test, benchmark
   - Demo: a run on the clip saves blurred frames, progress moves, cancel works
   - _Requirements: 3.1, 3.2, 6.1 to 6.7, 13.1 to 13.7_

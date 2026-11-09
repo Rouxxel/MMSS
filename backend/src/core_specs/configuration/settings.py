@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # --- detection ---
     detector_model: str = "rfdetr-nano"
     inference_max_width: int = 960
-    face_model_path: str = "/models/yunet.onnx"
+    face_model_path: str = "models/yunet.onnx"  #Docker sets /models/yunet.onnx
     plate_model: str = ""
     plate_fallback: str = "vehicle_lower_band"
     redaction_padding: float = 0.25
@@ -78,6 +78,10 @@ class Settings(BaseSettings):
 
     # --- vision-language model (off by default) ---
     vlm_enabled: bool = False
+    #Candidate confirmation (k of m sampled frames) and verification second opinion
+    confirm_k: int = 3
+    confirm_m: int = 5
+    verify_crop_redetect: bool = True
     vlm_base_url: str = ""
     vlm_api_key: SecretStr = SecretStr("")
     vlm_model: str = ""

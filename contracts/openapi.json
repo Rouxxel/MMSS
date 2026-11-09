@@ -4845,7 +4845,7 @@
     },
     "/api/runs/{run_id}/frames/{frame_number}": {
       "get": {
-        "description": "A sampled frame of the run.",
+        "description": "A stored sampled frame of the run (faces and plates already pixelated).",
         "operationId": "get_frame",
         "parameters": [
           {
@@ -5809,7 +5809,7 @@
     },
     "/api/sessions/{session_id}/preview-frame": {
       "get": {
-        "description": "JPEG of the frame nearest to `t` seconds.",
+        "description": "Redacted JPEG of the frame nearest to `t` seconds (faces and plates pixelated).",
         "operationId": "get_preview_frame",
         "parameters": [
           {

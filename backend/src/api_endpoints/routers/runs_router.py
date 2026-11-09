@@ -12,13 +12,15 @@ B2.5.
 """
 
 #Third-party imports
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.api_endpoints.routers.shared import ERROR_RESPONSES
 from src.models.id_types import RunId, SessionId
 from src.models.run import AnalysisRun, AnalyzeRequest, RunList, RunStatusResponse
-from src.services import contract_stubs
+from src.resources.db.session import get_db
+from src.services import runs_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -31,31 +33,33 @@ router = APIRouter(prefix=cfg["endpoint_prefix"], tags=[cfg["endpoint_tag"]], re
 @SlowLimiter.limit(limit_for("runs", "analyze"))
 def start_analysis(
     request: Request, response: Response, session_id: SessionId, body: AnalyzeRequest | None = None,
+    db: DbSession = Depends(get_db),
 ) -> AnalysisRun:
     """Start a new analysis run. Returns 202 and a Location header to the status endpoint."""
-    run = contract_stubs.run()
+    run = runs_service.start_run(db, session_id, body)
     response.headers["Location"] = f"/api/sessions/{session_id}/status?run_id={run.run_id}"
     return run
 
 
 @router.post(route_path("runs", "cancel"), response_model=AnalysisRun, status_code=202)
 @SlowLimiter.limit(limit_for("runs", "cancel"))
-def cancel_run(request: Request, run_id: RunId) -> AnalysisRun:
+def cancel_run(request: Request, run_id: RunId, db: DbSession = Depends(get_db)) -> AnalysisRun:
     """Cancel an active run. Events produced so far are kept."""
-    return contract_stubs.run()
+    return runs_service.cancel_run(db, run_id)
 
 
 @router.get(route_path("runs", "list"), response_model=RunList)
 @SlowLimiter.limit(limit_for("runs", "list"))
-def list_runs(request: Request, session_id: SessionId) -> RunList:
+def list_runs(request: Request, session_id: SessionId, db: DbSession = Depends(get_db)) -> RunList:
     """List runs of a session, newest first."""
-    return RunList(items=[contract_stubs.run()])
+    return runs_service.list_runs(db, session_id)
 
 
 @router.get(route_path("runs", "status"), response_model=RunStatusResponse)
 @SlowLimiter.limit(limit_for("runs", "status"))
 def get_run_status(
     request: Request, session_id: SessionId, run_id: RunId | None = Query(default=None),
+    db: DbSession = Depends(get_db),
 ) -> RunStatusResponse:
     """Status and progress of the latest run (or the given one)."""
-    return contract_stubs.run_status()
+    return runs_service.run_status(db, session_id, run_id)

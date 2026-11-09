@@ -66,3 +66,6 @@ npm-debug.log*
 # Temporary files
 *.tmp
 *.temp
+# Local model weights (downloaded at build time)
+models/
+.pytest_tmp/
