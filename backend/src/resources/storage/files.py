@@ -65,6 +65,13 @@ def video_path(session_id: str) -> Path:
     return _confined(session_dir(session_id) / "video" / "original.mp4")
 
 
+def delete_run_files(session_id: str, run_id: str) -> None:
+    """Remove the files of one run (retention sweep). Missing directory is fine."""
+    target = _confined(session_dir(session_id) / "runs" / require_safe_id(run_id))
+    if target.exists():
+        shutil.rmtree(target)
+
+
 def stream_to_file(dest: Path, source: BinaryIO, max_bytes: int, chunk_size: int = 1024 * 1024) -> int:
     """
     Copy ``source`` to ``dest`` in chunks, never exceeding ``max_bytes``.

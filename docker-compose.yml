@@ -75,6 +75,29 @@ services:
       retries: 3
   # web:      added by the frontend owner
 
+  # Development only: a local RTSP server plus a looping clip, to test live mode without a camera.
+  #   docker compose --profile rtsp-sim up -d rtsp-sim rtsp-sim-feed
+  # Stream URL for a source inside the stack: rtsp://rtsp-sim:8554/demo   (from the host: rtsp://127.0.0.1:8554/demo)
+  # The clip is read from RTSP_SIM_CLIP_DIR (default ./sample-videos) / RTSP_SIM_CLIP (default demo.mp4). Use a clip
+  # you recorded with consent or that is licensed for this use (see sample-videos/README.md).
+  rtsp-sim:
+    image: bluenviron/mediamtx:1.9.3
+    profiles: ["rtsp-sim"]
+    ports:
+      - "127.0.0.1:8554:8554"
+
+  rtsp-sim-feed:
+    image: linuxserver/ffmpeg:7.1.1
+    profiles: ["rtsp-sim"]
+    depends_on:
+      - rtsp-sim
+    restart: on-failure
+    volumes:
+      - ${RTSP_SIM_CLIP_DIR:-./sample-videos}:/clips:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - sleep 3 && exec ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /clips/${RTSP_SIM_CLIP:-demo.mp4} -c:v libx264 -preset veryfast -tune zerolatency -an -f rtsp -rtsp_transport tcp rtsp://rtsp-sim:8554/demo
+
   db-test:
     image: postgres:17
     profiles: ["test"]

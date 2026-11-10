@@ -15,6 +15,7 @@ job types are stubs until their phases.
 
 #Native imports
 import signal
+from datetime import datetime, timezone
 from functools import lru_cache
 import threading
 import time
@@ -34,7 +35,13 @@ from src.perception.bank import build_bank
 from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
 from src.redaction.factory import build_redactor
-from src.resources.db.models import JobRecord
+from src.models.run import RunConfig
+from src.pipeline.run_analysis import LiveHooks
+from src.resources.db.models import AnalysisRunRecord, JobRecord, SessionRecord, SourceRecord
+from src.services import retention_service
+from src.services.live_service import LiveViewWriter
+from src.sources.secrets import decrypt_url
+from src.video.live import LatestFrameReader, LiveSource, capture_for
 from src.resources.db.session import get_session_factory
 from src.utils.custom_logger import log_handler
 from src.verification.service import verify_incident
@@ -43,6 +50,9 @@ from src.verification.vision_client import AnswerCache, RateLimiter
 from src.utils.secure_file_io import set_allowed_root
 
 POLL_SECONDS = 1.0
+FIRST_FRAME_WAIT_SECONDS = 30.0
+RUN_JOB_TYPES = ('analyze_run', 'live_run')
+RETENTION_SECONDS = 24 * 3600.0
 SWEEP_SECONDS = 30.0
 STOP = threading.Event()
 
@@ -100,6 +110,77 @@ def handle_verify_incident(job: JobRecord) -> str:
     return "succeeded"
 
 
+def handle_live_run(job: JobRecord) -> str:
+    """Run the pipeline on a live source until a stop request. Raw frames stay in memory only."""
+    settings = get_settings()
+    with _session() as db:
+        run = db.get(AnalysisRunRecord, job.run_id)
+        session = db.get(SessionRecord, run.session_id)
+        source = db.get(SourceRecord, session.source_id)
+        token, kind, config = source.url_encrypted, source.kind, RunConfig.model_validate(run.config)
+        run_id = run.run_id
+    try:
+        redactor = build_redactor()
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        raise RuntimeError("The face model could not be loaded; the run cannot start.") from exc
+    bank = cached_bank()
+    reader = LatestFrameReader(lambda: decrypt_url(token), settings.live_max_frame_age_seconds,
+                               settings.live_offline_after_seconds, 0.5 / max(config.sampling_fps, 0.5),
+                               capture_for(kind))
+    reader.start()
+    cancel_state = {"at": 0.0, "value": False}
+
+    def should_stop() -> bool:
+        """Poll the cancel flag at most once per second."""
+        if time.monotonic() - cancel_state["at"] >= 1.0:
+            cancel_state["at"] = time.monotonic()
+            with _session() as db:
+                cancel_state["value"] = queue.is_cancel_requested(db, job.job_id)
+        return cancel_state["value"] or STOP.is_set()
+
+    try:
+        deadline = time.monotonic() + FIRST_FRAME_WAIT_SECONDS
+        first = None
+        while first is None and time.monotonic() < deadline and not should_stop():
+            first = reader.latest(max_age=1e9)
+            time.sleep(0.1)
+        if first is None:
+            with _session() as db:
+                db.get(AnalysisRunRecord, run_id).error = "The camera source did not deliver a frame."
+                db.commit()
+            return "failed" if not should_stop() else "cancelled"
+        height, width = first.image.shape[:2]
+        del first  #Not kept: the sampler pulls the latest frame itself
+        with _session() as db:
+            rec = db.get(AnalysisRunRecord, run_id)
+            rec.frame_width, rec.frame_height = width, height
+            db.commit()
+        writer = LiveViewWriter(_session, run_id, [[tuple(p) for p in z.polygon] for z in config.zones], reader)
+        live_source = LiveSource(reader, width, height, should_stop, settings.live_max_run_hours * 3600,
+                                 fps=config.sampling_fps, on_idle=writer.health)
+
+        def frame_hook(frame, detections, number):
+            writer.dropped = live_source.dropped
+            writer.frame(frame, detections, number, live_source.last_captured_at)
+
+        hooks = LiveHooks(max(1, round(settings.live_preroll_seconds * config.sampling_fps)),
+                          datetime.now(timezone.utc), frame_hook)
+        final = run_analysis(
+            _session, run_id, job.job_id, redactor, bank,
+            lambda cfg: ByteTrackAdapter(cfg.sampling_fps, cfg.confidence_threshold, cfg.track_lost_timeout_seconds),
+            source_factory=lambda db, rec: live_source, live=hooks)
+        writer.clear()
+        return "cancelled" if final == "cancelled" else ("succeeded" if final == "completed" else "failed")
+    finally:
+        reader.stop()
+
+
+def sweep_retention() -> None:
+    """Delete old live data once a day."""
+    with _session() as db:
+        retention_service.sweep_live_data(db)
+
+
 def handle_stub(job: JobRecord) -> str:
     """Job types that arrive in later phases."""
     log_handler.warning(f"Job type not implemented yet job_id={job.job_id} type={job.type}")
@@ -110,7 +191,7 @@ HANDLERS: dict[str, Callable[[JobRecord], str]] = {
     "analyze_run": handle_analyze_run,
     "verify_incident": handle_verify_incident,
     "investigate_incident": handle_investigate_incident,
-    "live_run": handle_stub,
+    "live_run": handle_live_run,
 }
 
 
@@ -128,7 +209,8 @@ def process_one(job_type: str) -> bool:
     except Exception as exc:  # pylint: disable=broad-exception-caught
         error = f"{type(exc).__name__}: {exc}"[:500]
         log_handler.error(f"Job failed job_id={job.job_id} error={type(exc).__name__}")
-        _fail_run(job)
+        if job.type in RUN_JOB_TYPES:  #An incident job that fails must not fail the whole run
+            _fail_run(job)
     with _session() as db:
         queue.finish(db, job.job_id, status, error if status == "failed" else None)
     return True
@@ -138,8 +220,6 @@ def _fail_run(job: JobRecord) -> None:
     """Mark the job's run failed after an unexpected error."""
     if not job.run_id:
         return
-    from src.resources.db.models import AnalysisRunRecord  # pylint: disable=import-outside-toplevel
-    from datetime import datetime, timezone  # pylint: disable=import-outside-toplevel
     with _session() as db:
         run = db.get(AnalysisRunRecord, job.run_id)
         if run is not None and run.status not in {"completed", "cancelled", "failed"}:
@@ -173,6 +253,16 @@ def sweep_loop() -> None:
         STOP.wait(SWEEP_SECONDS)
 
 
+def retention_loop() -> None:
+    """Run the retention sweep daily."""
+    while not STOP.is_set():
+        try:
+            sweep_retention()
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            log_handler.error(f"Retention error={type(exc).__name__}")
+        STOP.wait(RETENTION_SECONDS)
+
+
 def main() -> None:
     """Start the loops and wait for a stop signal."""
     settings = get_settings()
@@ -184,6 +274,7 @@ def main() -> None:
     threads = [threading.Thread(target=job_loop, args=(t,), name=f"loop-{t}", daemon=True) for t in HANDLERS]
     threads.append(threading.Thread(target=job_loop, args=("investigate_incident",), name="loop-investigate-2", daemon=True))  #Up to 2 in parallel
     threads.append(threading.Thread(target=sweep_loop, name="sweep", daemon=True))
+    threads.append(threading.Thread(target=retention_loop, name="retention", daemon=True))
     for thread in threads:
         thread.start()
     while not STOP.is_set():

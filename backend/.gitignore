@@ -269,4 +269,4 @@ apprunner-service.json
 
 
 .pytest_tmp/
-models/
+/models/

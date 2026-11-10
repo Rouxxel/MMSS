@@ -18,11 +18,12 @@ from pathlib import Path
 #Third-party imports
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.routing import APIRoute
 load_dotenv()
 
 #Other files imports
+from src.auth.gate import access_gate
 from src.core_specs.configuration.config_loader import config_loader
 from src.core_specs.configuration.settings import get_settings
 from src.utils.custom_logger import log_handler
@@ -83,6 +84,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url=None,
     generate_unique_id_function=_route_name_as_id,
+    dependencies=[Depends(access_gate)],  #No-op unless MMSS_ACCESS_TOKEN is set
 )
 
 app.state.limiter = limiter

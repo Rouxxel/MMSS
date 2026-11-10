@@ -18,8 +18,9 @@ Raw frames exist only as a local variable of one loop iteration.
 """
 
 #Native imports
+from collections import deque
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional, Protocol
 
 #Third-party imports
@@ -40,7 +41,7 @@ from src.models.run import RunConfig
 from src.orchestration.run_state import finalize_run_if_done
 from src.perception.bank import DetectorBank
 from src.perception.types import Detection, Tracker
-from src.redaction.types import PixelBox, RedactionResult
+from src.redaction.types import PixelBox, RedactedFrame, RedactionResult
 from src.resources.db.models import (
     AnalysisRunRecord, DetectionRecord, EventRecord, FrameRecord, IncidentRecord, SessionRecord, TrackRecord,
     VideoRecord,
@@ -52,6 +53,17 @@ from src.video.source import FileVideoSource, Frame, VideoSource, expected_sampl
 from src.zones.geometry import anchor_point, build_polygon
 
 PROGRESS_EVERY = 10
+
+
+@dataclass
+class LiveHooks:
+    """Live-mode behavior of the pipeline. No frame is stored continuously: redacted frames are kept in
+    memory (pre-roll) and written as evidence only while an incident is open."""
+
+    preroll_frames: int
+    wall_start: datetime
+    #Called with the redacted frame, its detections and the sampled frame number after each processed frame
+    frame_hook: Optional[Callable[[RedactedFrame, list[Detection], int], None]] = None
 FAIL_RATIO_LIMIT = 0.05
 MIN_FRAMES_FOR_RATIO = 20
 
@@ -164,8 +176,10 @@ def candidate_observations(dets: list[Detection], width: int, height: int) -> li
 class _Persistor:
     """Writes detections, events and incidents of one run."""
 
-    def __init__(self, db: DbSession, run_id: str, session_id: str, camera_id: str):
+    def __init__(self, db: DbSession, run_id: str, session_id: str, camera_id: str,
+                 wall_start: Optional[datetime] = None):
         self.db, self.run_id, self.session_id, self.camera_id = db, run_id, session_id, camera_id
+        self.wall_start = wall_start
         self.incident_ids: dict[int, str] = {}  #id(draft) -> incident_id
 
     def detections(self, frame_number: int, ts: float, dets: list[Detection]) -> None:
@@ -184,7 +198,8 @@ class _Persistor:
             return
         self.db.execute(insert(EventRecord), [{
             "event_id": e.event_id, "run_id": self.run_id, "session_id": self.session_id,
-            "camera_id": self.camera_id, "sequence": e.sequence, "event_type": e.event_type.value,
+            "camera_id": self.camera_id, "captured_at": (self.wall_start + timedelta(seconds=e.timestamp)
+                                                          if self.wall_start else None), "sequence": e.sequence, "event_type": e.event_type.value,
             "video_timestamp_seconds": e.timestamp, "frame_number": e.frame_number, "track_id": e.track_id,
             "object_type": e.object_group, "class_name": e.class_name, "zone_id": e.zone_id,
             "confidence": e.confidence, "attributes": e.attributes,
@@ -238,6 +253,7 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
     session_factory: Callable[[], DbSession], run_id: str, job_id: str, redactor: RedactorLike,
     bank: DetectorBank, tracker_factory: Callable[[RunConfig], Tracker],
     source_factory: Optional[Callable[[DbSession, AnalysisRunRecord], VideoSource]] = None,
+    live: Optional[LiveHooks] = None,
 ) -> str:
     """
     Process one run. Returns the final run status.
@@ -253,7 +269,7 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
         step = sampling_step(source.fps, config.sampling_fps)
         run.status = "processing"
         run.started_at = _now()
-        run.frames_total = expected_sampled_frames(source.frame_count, step)
+        run.frames_total = None if live else expected_sampled_frames(source.frame_count, step)
         session_id = run.session_id
         camera_id = db.get(SessionRecord, session_id).camera_id
         db.commit()
@@ -270,15 +286,24 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
     min_conf = min([config.confidence_threshold, *config.thresholds.values()])
 
     with session_factory() as db:
-        out = _Persistor(db, run_id, session_id, camera_id)
+        out = _Persistor(db, run_id, session_id, camera_id, live.wall_start if live else None)
+        preroll: deque = deque(maxlen=live.preroll_frames if live else 1)
+        open_incidents = 0
 
         def handle(released: list[EngineEvent]) -> None:
+            nonlocal open_incidents
             out.events(released)
             totals.events += len(released)
             for event in released:
                 for change in zone_rules.process(event) + candidate_rules.process(event):
                     out.incident(change)
                     totals.incidents += 1 if change.kind == "opened" else 0
+                    if change.kind == "opened" and live:  #Write the in-memory pre-roll (already redacted) as evidence
+                        open_incidents += 1
+                        for old in preroll:
+                            frame_store.save_frame(session_id, run_id, old)
+                    if change.kind == "closed" and live:
+                        open_incidents = max(0, open_incidents - 1)
                     if change.kind == "opened":  #Verification and the alert start as soon as the incident opens
                         queue.enqueue(db, "verify_incident", run_id=run_id, incident_id=out.incident_ids[id(change.draft)])
                     if change.kind == "closed":  #The stay ended: queue the agent workflow for this incident
@@ -308,7 +333,12 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
                 general = bank.detect_raw(raw.image, sample_index, raw.frame_number, min_conf)  #Boxes only
                 redactor.set_vehicle_boxes([d.box for d in general if d.object_group == ObjectGroup.VEHICLE])
                 result = redactor.apply(raw)  #Fail closed: any error drops the frame
-                frame_store.save_frame(session_id, run_id, result.frame)
+                if live is None:
+                    frame_store.save_frame(session_id, run_id, result.frame)
+                else:  #Live: keep redacted frames in memory; store them only while an incident is open
+                    preroll.append(result.frame)
+                    if open_incidents > 0:
+                        frame_store.save_frame(session_id, run_id, result.frame)
                 person_boxes = [d.box for d in general if d.object_group == ObjectGroup.PERSON]
                 others = bank.detect_redacted(result.frame.image, sample_index, raw.frame_number, min_conf, person_boxes)
                 merged = bank.merge(general + others, config.confidence_threshold, config.thresholds)
@@ -340,6 +370,8 @@ def run_analysis(  # pylint: disable=too-many-locals,too-many-statements,too-man
                     stats.conf_sum += det.confidence
                     stats.conf_min = min(stats.conf_min, det.confidence)
                 totals.redacted += 1
+                if live and live.frame_hook:
+                    live.frame_hook(result.frame, tracked + untracked, raw.frame_number)
                 totals.faces += result.faces
                 totals.plates += result.plates
             except Exception as exc:  # pylint: disable=broad-exception-caught

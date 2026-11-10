@@ -40,7 +40,7 @@ from src.orchestration import builders
 from src.perception.types import Detector
 from src.redaction.redactor import load_stored_frame
 from src.redaction.types import PixelBox, RedactedFrame
-from src.resources.db.models import AgentFindingRecord, IncidentRecord, VerificationRecord, VideoRecord
+from src.resources.db.models import AgentFindingRecord, IncidentRecord, VerificationRecord
 from src.resources.storage import frame_store
 from src.services import alerts_service
 from src.utils.custom_logger import log_handler
@@ -114,8 +114,8 @@ def verify_incident(db: DbSession, incident_id: str, detector: Optional[Detector
 
     data = builders.load_incident_data(db, incident_id)
     rule = data.rules[0]
-    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == incident.session_id)).scalar_one()
-    rows = builders.candidate_rows(db, incident, data.available_frames, video.width, video.height)
+    width, height = builders.frame_size(db, data.run)
+    rows = builders.candidate_rows(db, incident, data.available_frames, width, height)
     stamps = {s.frame_number: s.timestamp for s in data.samples}
     items: list[tuple[RedactedFrame, PixelBox]] = []
     used: list[int] = []
@@ -123,7 +123,7 @@ def verify_incident(db: DbSession, incident_id: str, detector: Optional[Detector
         frame = _load_frame(incident.session_id, incident.run_id, number, stamps.get(number, incident.start_seconds))
         if frame is None:
             continue
-        scale = frame.image.shape[1] / float(video.width)  #Stored frames may be downscaled
+        scale = frame.image.shape[1] / float(width)  #Stored frames may be downscaled
         row = rows[number]
         items.append((frame, PixelBox(row.x1 * scale, row.y1 * scale, row.x2 * scale, row.y2 * scale)))
         used.append(number)

@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     mmss_secret_key: SecretStr = SecretStr("")
     max_live_sources: int = 1
     live_preroll_seconds: int = 10
+    live_max_frame_age_seconds: float = 2.0
+    live_offline_after_seconds: float = 15.0
+    live_max_run_hours: float = 12.0
+    auth_cookie_hours: int = 12
     retention_days: int = 7
 
     # --- misc ---

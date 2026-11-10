@@ -4303,7 +4303,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Sign in with the access token.",
+        "description": "Sign in with the access token. A wrong token gives no hint.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -5592,7 +5592,7 @@
     },
     "/api/sessions/{session_id}/live/frame": {
       "get": {
-        "description": "Latest redacted frame with overlay metadata in headers.",
+        "description": "Latest redacted frame, with boxes, labels and the zone drawn on it when ``annotate`` is true.",
         "operationId": "get_live_frame",
         "parameters": [
           {
@@ -5603,6 +5603,16 @@
               "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$",
               "title": "Session Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "annotate",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Annotate",
+              "type": "boolean"
             }
           }
         ],
@@ -5755,7 +5765,7 @@
     },
     "/api/sessions/{session_id}/live/stop": {
       "post": {
-        "description": "Stop the live run.",
+        "description": "Stop the live run. Open incidents are closed and investigated.",
         "operationId": "stop_live",
         "parameters": [
           {
@@ -6331,7 +6341,7 @@
     },
     "/api/sources/{source_id}": {
       "delete": {
-        "description": "Delete a camera source.",
+        "description": "Delete a camera source that no session uses.",
         "operationId": "delete_source",
         "parameters": [
           {
@@ -6430,7 +6440,7 @@
     },
     "/api/sources/{source_id}/test": {
       "post": {
-        "description": "Try to connect and return a redacted preview frame.",
+        "description": "Try to connect and return one redacted preview frame.",
         "operationId": "test_source",
         "parameters": [
           {

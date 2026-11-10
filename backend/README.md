@@ -70,6 +70,20 @@ All settings come from environment variables, read from `backend/.env` (see `.en
 
 The text model (`LLM_ENABLED`), the vision-language model (`VLM_ENABLED`), live sources (`LIVE_ENABLED`) and the alert webhook are off by default. With everything off nothing leaves the machine and reports are built from fixed templates.
 
+## Live mode (optional, off by default)
+Live mode analyzes a camera stream you own or are authorized to use. It needs all three of `LIVE_ENABLED=true`, `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY` (a Fernet key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`); otherwise the source and live endpoints return `live-disabled`. With a token set, every route except health and auth needs the cookie from `POST /api/auth/login`. This gate protects one person on one machine. It does not make internet exposure safe.
+
+- Stream URLs are stored encrypted and returned masked (`rtsp://***@host/path`). Adding a source requires the authorization confirmation.
+- Raw frames stay in memory. The live view serves only the latest redacted frame. While no incident is open nothing is written to disk; when one opens, the redacted pre-roll (`LIVE_PREROLL_SECONDS`) is stored as evidence. A daily sweep deletes live runs older than `RETENTION_DAYS`.
+- Analysis that is slower than the camera drops frames instead of building a delay. On a CPU-only Docker setup expect well under the sampling rate; lower `sampling_fps` or use the Nano detector.
+
+Test without a camera (development profile): a local MediaMTX server plus FFmpeg looping a clip you are allowed to use.
+
+```bash
+RTSP_SIM_CLIP_DIR=./sample-videos RTSP_SIM_CLIP=demo.mp4 docker compose --profile rtsp-sim up -d rtsp-sim rtsp-sim-feed
+# add a source with URL rtsp://rtsp-sim:8554/demo (inside the stack) or rtsp://127.0.0.1:8554/demo (from the host)
+```
+
 ## API contract
 
 FastAPI generates the schema. Export it for the frontend after any model or route change:

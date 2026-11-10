@@ -1,4 +1,4 @@
-﻿# MMSS Implementation Plan A: Backend
+# MMSS Implementation Plan A: Backend
 
 | Field | Value |
 | --- | --- |
@@ -30,7 +30,7 @@ This plan covers everything under `backend/`, the shared infrastructure files, a
 | 4 | Agents, reports, review | Nov 19 to 23 | [ ] |
 | 5 | Specialist detection | Nov 24 to 28 | [ ] |
 | 6 | Verification and alerts | Nov 26 to 30 | [x] |
-| 7 | Live sources | Nov 28 to Dec 1 | [ ] |
+| 7 | Live sources | Nov 28 to Dec 1 | [x] |
 | 8 | Hardening and delivery | Nov 30 to Dec 2 | [ ] |
 | 9 | Stretch (only if ahead) | n/a | [ ] |
 
@@ -291,19 +291,19 @@ Goal: a new candidate gets a second check and an alert within seconds. Nothing a
 
 Goal: analyze a stream from a camera the team owns, with blurred frames only, retention, and an access gate. Test with the simulator first.
 
-- [ ] B7.1 `LIVE_ENABLED` gate. Live endpoints return `live-disabled` unless `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY` are set.
-- [ ] B7.2 `sources/secrets.py` (Fernet). Test that the stored value is not the plain URL.
-- [ ] B7.3 `sources` migration. CRUD with the authorization confirmation (422 without). Masked URLs only in responses (INV-20). `source-in-use` on delete.
-- [ ] B7.4 `RtspVideoSource`: FFmpeg backend with TCP, reader thread keeping the latest frame, stale-frame skip, reconnect with backoff, health states. `FakeLiveSource`. P-19.
-- [ ] B7.5 `POST /sources/{id}/test` returns one redacted preview.
-- [ ] B7.6 `live_run` job: reuse the pipeline with the live sampler, pre-roll buffer in memory, `MAX_LIVE_SOURCES`, stop request, `mode = live` run.
-- [ ] B7.7 Live endpoints: start, stop, `GET /live/frame` (redacted, optional annotation, no-store), `GET /live/status`.
-- [ ] B7.8 On incident open, write pre-roll frames as redacted evidence. No continuous frame storage in live mode.
-- [ ] B7.9 Retention sweep (`RETENTION_DAYS`). Test that only old live data is deleted.
-- [ ] B7.10 Access gate: `/auth/login`, `/auth/logout`, `/auth/me`, HTTP-only cookie, dependency enforcing it when a token is set. Rate limit login.
-- [ ] B7.11 Compose dev profile `rtsp-sim` (MediaMTX with FFmpeg looping a clip). Document it.
-- [ ] B7.12 Scenarios S-20 and S-21 end to end with the simulator.
-- [ ] B7.13 (Optional, G2) Test with a team-owned camera. Everyone in view has agreed.
+- [x] B7.1 `LIVE_ENABLED` gate. Live endpoints return `live-disabled` unless `MMSS_ACCESS_TOKEN` and `MMSS_SECRET_KEY` are set.
+- [x] B7.2 `sources/secrets.py` (Fernet). Test that the stored value is not the plain URL.
+- [x] B7.3 `sources` migration. CRUD with the authorization confirmation (422 without). Masked URLs only in responses (INV-20). `source-in-use` on delete.
+- [x] B7.4 `RtspVideoSource`: FFmpeg backend with TCP, reader thread keeping the latest frame, stale-frame skip, reconnect with backoff, health states. `FakeLiveSource`. P-19.
+- [x] B7.5 `POST /sources/{id}/test` returns one redacted preview.
+- [x] B7.6 `live_run` job: reuse the pipeline with the live sampler, pre-roll buffer in memory, `MAX_LIVE_SOURCES`, stop request, `mode = live` run.
+- [x] B7.7 Live endpoints: start, stop, `GET /live/frame` (redacted, optional annotation, no-store), `GET /live/status`.
+- [x] B7.8 On incident open, write pre-roll frames as redacted evidence. No continuous frame storage in live mode.
+- [x] B7.9 Retention sweep (`RETENTION_DAYS`). Test that only old live data is deleted.
+- [x] B7.10 Access gate: `/auth/login`, `/auth/logout`, `/auth/me`, HTTP-only cookie, dependency enforcing it when a token is set. Rate limit login.
+- [x] B7.11 Compose dev profile `rtsp-sim` (MediaMTX with FFmpeg looping a clip). Document it.
+- [x] B7.12 Scenarios S-20 and S-21 end to end with the simulator.
+- [ ] B7.13 (Optional, G2) Test with a team-owned camera. Everyone in view has agreed. Not done: needs a real team-owned camera (gate G2).
 
 **Phase 7 demo:** start a live run from the simulator, see blurred annotated frames, an event, and an alert, then stop. Stored data contains no raw frames.
 

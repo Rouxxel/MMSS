@@ -41,7 +41,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: a candidate raises an alert, the operator acknowledges, no external call without the webhook
   - _Requirements: 15.1 to 15.8_
 
-- [ ] 8. Phase 7: Live sources (Nov 28 to Dec 1), subtasks B7.1 to B7.13
+- [x] 8. Phase 7: Live sources (Nov 28 to Dec 1), subtasks B7.1 to B7.12 (B7.13 open: needs a real camera)
   - Live gate, secrets, sources CRUD, RTSP reader, live run job, live endpoints, pre-roll evidence, retention, access gate, RTSP simulator
   - Demo: a live run from the simulator shows blurred annotated frames and an alert
   - _Requirements: 16.1 to 16.10_

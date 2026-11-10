@@ -73,6 +73,17 @@ def candidate_rows(db: DbSession, incident: IncidentRecord, frame_numbers: list[
     return out
 
 
+def frame_size(db: DbSession, run: AnalysisRunRecord) -> tuple[int, int]:
+    """Source frame size: the video row for file runs, the size recorded at start for live runs."""
+    from src.resources.db.models import VideoRecord  # pylint: disable=import-outside-toplevel
+    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == run.session_id)).scalar_one_or_none()
+    if video is not None:
+        return video.width, video.height
+    if run.frame_width and run.frame_height:
+        return run.frame_width, run.frame_height
+    raise ValueError("the size of the source frames is unknown")
+
+
 def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
     """Load incident, run, session, events and the frame samples of the stay."""
     incident = db.get(IncidentRecord, incident_id)
@@ -103,13 +114,12 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
                FrameRecord.video_timestamp_seconds <= end)
         .order_by(FrameRecord.frame_number)
     ).all()
-    from src.resources.db.models import VideoRecord  # pylint: disable=import-outside-toplevel
-    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == incident.session_id)).scalar_one()
+    width, height = frame_size(db, run)
     frame_numbers = [f for f, _ in frame_rows] or [-1]
     candidate = bool(rules) and rules[0].rule_id in ("weapon_candidate", "fire_or_smoke", "hazard_label",
                                                       "animal_presence")
     if candidate:  #Detections of the same group and class whose key matches the incident's subject
-        detections = candidate_rows(db, incident, frame_numbers, video.width, video.height)
+        detections = candidate_rows(db, incident, frame_numbers, width, height)
     else:
         detections = {d.frame_number: d for d in db.execute(
             select(DetectionRecord).where(DetectionRecord.run_id == incident.run_id,
@@ -125,7 +135,7 @@ def load_incident_data(db: DbSession, incident_id: str) -> IncidentData:
         det = detections.get(number)
         distance = None
         if det is not None and polygon is not None:
-            anchor = anchor_point(det.x1, det.y1, det.x2, det.y2, video.width, video.height)
+            anchor = anchor_point(det.x1, det.y1, det.x2, det.y2, width, height)
             distance = round(polygon.exterior.distance(Point(anchor)), 4)
         samples.append(FrameSample(frame_number=number, timestamp=ts, observed=det is not None,
                                    confidence=det.confidence if det else None, boundary_distance=distance,

@@ -133,3 +133,25 @@ def data_url(frame: RedactedFrame, max_side: int = 512) -> str:
     if not ok:
         raise RuntimeError("JPEG encoding failed")
     return "data:image/jpeg;base64," + base64.b64encode(buffer.tobytes()).decode("ascii")
+
+
+def encode_live_view(frame: RedactedFrame, boxes: list[tuple[PixelBox, str]],
+                     zone_polygons: list[list[tuple[float, float]]]) -> bytes:
+    """JPEG of a redacted frame with boxes, class labels and zones drawn on a copy (live view). Never written to disk."""
+    redacted = require_redacted(frame)
+    annotated = redacted.image.copy()
+    height, width = annotated.shape[:2]
+    for polygon in zone_polygons:
+        points = np.array([[round(x * width), round(y * height)] for x, y in polygon], dtype=np.int32)
+        cv2.polylines(annotated, [points], True, (255, 160, 0), 2)
+    for box, label in boxes:
+        cv2.rectangle(annotated, (int(box.x1), int(box.y1)), (int(box.x2), int(box.y2)), (0, 215, 255), 2)
+        cv2.putText(annotated, label[:40], (int(box.x1), max(12, int(box.y1) - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (0, 215, 255), 1, cv2.LINE_AA)
+    return encode_jpeg(load_view(annotated, redacted))
+
+
+def load_view(image: np.ndarray, source: RedactedFrame) -> RedactedFrame:
+    """Wrap an annotated copy of a redacted frame for encoding (the pixels are already redacted)."""
+    from src.redaction.redactor import load_stored_frame  # pylint: disable=import-outside-toplevel
+    return load_stored_frame(image, source.frame_number, source.timestamp_seconds)
