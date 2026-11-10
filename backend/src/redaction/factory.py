@@ -37,7 +37,8 @@ def build_redactor() -> Redactor:
     """Create the redactor. Raises FileNotFoundError when the face model is missing."""
     settings = get_settings()
     return Redactor(
-        faces=YuNetFaceDetector(settings.face_model_path),
+        faces=YuNetFaceDetector(settings.face_model_path, score_threshold=settings.redaction_face_score,
+                                inference_width=settings.redaction_inference_width),
         padding=settings.redaction_padding,
         hold_frames=settings.redaction_hold_frames,
         plate_mode="model" if settings.plate_model else "fallback",

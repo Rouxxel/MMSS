@@ -311,15 +311,15 @@ Goal: analyze a stream from a camera the team owns, with blurred frames only, re
 
 ## Phase 8: Hardening and delivery (Nov 30 to Dec 2)
 
-- [ ] B8.1 Real-footage scenario tests marked `slow` (timestamps within 1.0 s, counts and priorities exact).
-- [ ] B8.2 Redaction evaluation report on the labeled set. Send the numbers to the frontend owner for the README.
-- [ ] B8.3 Demo clip passes 10 consecutive identical runs, offline, with `LLM_ENABLED=false` and `VLM_ENABLED=false`.
-- [ ] B8.4 Structured JSON logs with `session_id`, `run_id`, and `incident_id`. No URLs with credentials, no payloads.
-- [ ] B8.5 Final performance table (per adapter, with redaction). Image size and build time notes.
-- [ ] B8.6 Update ARCHITECTURE, TECH_STACK, DATA_CONTRACTS, API, TESTING_STRATEGY to match the code. Write `sample-videos/README.md` and finish `MODEL_LICENSES.md`.
-- [ ] B8.7 Final dependency pins in both requirements files.
-- [ ] B8.8 Pre-demo `mmss-safety-review` pass: search commands, read the demo report aloud, network-off check.
-- [ ] B8.9 Check that no unblurred face or plate exists in any stored file or recording.
+- [x] B8.1 Real-footage scenario tests marked `slow` (timestamps within 1.0 s, counts and priorities exact). Done: `tests/integration/test_phase8_real_footage.py` (`slow`, needs `MMSS_TEST_CLIP`): two identical real runs, counts and priorities equal the golden file, timestamps within 1.0 s, and every face visible in the 1280 px output lies inside a blurred area.
+- [ ] B8.2 Redaction evaluation report on the labeled set. Send the numbers to the frontend owner for the README. **Open.** `scripts/scan_stored_frames.py` and the guarded `slow` test exist, but no labeled face set does, so recall is unmeasured. Needs a labeled, consented or licensed set from the team. Findings and counts are in `PRIVACY_REDACTION.md` section 7.1.
+- [x] B8.3 Demo clip passes 10 consecutive identical runs, offline, with `LLM_ENABLED=false` and `VLM_ENABLED=false`. Done for the crowd clip (the warehouse demo clip does not exist yet): 10 consecutive runs gave 193 events and 17 incidents each time with identical events, titles, priorities and times, all `awaiting_human_review` with complete findings and a report, `LLM_ENABLED=false`, `VLM_ENABLED=false`. `tests/integration/test_phase8_offline.py` proves a candidate runs end to end with no non-loopback connection. Not done: a run with the network physically unplugged.
+- [x] B8.4 Structured JSON logs with `session_id`, `run_id`, and `incident_id`. No URLs with credentials, no payloads. Done: JSON lines with `session_id`, `run_id`, `incident_id` (API middleware and worker), credentials in URLs and `key=value` secrets scrubbed, `LOG_FORMAT=text` as an escape hatch. Test: `unit/test_logging.py`.
+- [x] B8.5 Final performance table (per adapter, with redaction). Image size and build time notes. Done: `TECH_STACK.md` section 3.6.2. 0.318 s per sampled frame end to end, 600 frames about 191 s (NFR-1 met). Specialist adapters not measured (no weights). Cold image build time not measured; image size 4.58 GB.
+- [x] B8.6 Update ARCHITECTURE, TECH_STACK, DATA_CONTRACTS, API, TESTING_STRATEGY to match the code. Write `sample-videos/README.md` and finish `MODEL_LICENSES.md`. Done for TECH_STACK, API, TESTING_STRATEGY, PRIVACY_REDACTION, `sample-videos/README.md` and `MODEL_LICENSES.md`. ARCHITECTURE and DATA_CONTRACTS were only searched for stale statements (none found), not re-read line by line. The crowd clip's source and license are unknown and flagged in `sample-videos/README.md`.
+- [x] B8.7 Final dependency pins in both requirements files. Done: all runtime and dev pins are exact and match the installed versions; none of the forbidden packages are installed. Transitive dependencies are not locked.
+- [x] B8.8 Pre-demo `mmss-safety-review` pass: search commands, read the demo report aloud, network-off check. Partly done: prohibited-term, dependency and identity searches over `backend/src` (only negations, prompts and comments hit), a demo report read for tone (one grammar fix), the offline test. Not done: the frontend searches, a real network-off run, and the frame-by-frame check of a recording (none exists yet).
+- [ ] B8.9 Check that no unblurred face or plate exists in any stored file or recording. **Open.** Not established. The stored-frame scan re-detects pixelated blocks, so it cannot prove absence (see the script header). Stronger evidence: the `slow` unblurred-reference test passes on one clip. Uploaded originals are stored unblurred by design in file mode. A frame-by-frame check of the final recording is still required.
 
 ## Phase 9: Stretch (only after G1 and G2)
 

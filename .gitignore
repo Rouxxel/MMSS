@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Sample videos are never committed (see sample-videos/README.md)
+sample-videos/*.mp4
+sample-videos/*.mov
+sample-videos/*.webm

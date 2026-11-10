@@ -53,7 +53,7 @@ Endpoints from the blueprint are kept. Additions needed by the UI and privacy re
 | POST | `/api/sessions/{session_id}/live/stop` | Stop the live run | **new**, returns 202 |
 | GET | `/api/sessions/{session_id}/live/frame` | Latest redacted JPEG (`?annotate=true`) | **new** |
 | GET | `/api/sessions/{session_id}/live/status` | Source health, fps, dropped frames, latest events | **new** |
-| GET | `/api/alerts` | Alerts list (`?status=&level=`) | **new** |
+| GET | `/api/alerts` | Alerts list, active first (`?limit=&cursor=`) | **new** |
 | POST | `/api/alerts/{alert_id}/ack` | Acknowledge an alert (human decision) | **new** |
 | POST | `/api/auth/login` | Exchange the access token for a session cookie | **new** |
 | POST | `/api/auth/logout` | Clear the session cookie | **new** |

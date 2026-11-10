@@ -18,6 +18,7 @@ import datetime
 
 #Other files imports
 from src.core_specs.configuration.config_loader import config_loader
+from src.utils.log_context import JsonFormatter, ScrubFilter
 
 # --- CONFIGURATION AREA ---
 #Map config string levels to logging module levels
@@ -71,6 +72,13 @@ except Exception as e:
     sys.stderr.write(f"ERROR: Unexpected error during log file initialization: {e}\n")
     sys.stderr.write("Continuing with console-only logging.\n")
     file_handler = None
+
+#Structured JSON by default (LOG_FORMAT=text keeps the plain format). Credentials in URLs are always scrubbed.
+if os.getenv("LOG_FORMAT", "json").lower() != "text":
+    log_format = JsonFormatter()
+    if file_handler is not None:
+        file_handler.setFormatter(log_format)
+log_handler.addFilter(ScrubFilter())
 
 #Console handler to logs
 console_handler = logging.StreamHandler(sys.stdout)

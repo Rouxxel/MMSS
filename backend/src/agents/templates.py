@@ -31,12 +31,12 @@ RISK_ENTRY = (
 SUMMARY = (
     "{title}. Anonymous track #{track_id} entered {zone} at {entry_time} and {exit_phrase} at {exit_time} "
     "({dwell} s). The configured {rule_label} condition was met. Review priority: {priority} ({policy_id}). "
-    "{uncertainty_count} uncertainties are listed below."
+    "{uncertainty_phrase} listed below."
 )
 SUMMARY_NO_PRIORITY = (
     "{title}. Anonymous track #{track_id} entered {zone} at {entry_time} and {exit_phrase} at {exit_time} "
     "({dwell} s). The configured {rule_label} condition was met. Review priority is unavailable. "
-    "{uncertainty_count} uncertainties are listed below."
+    "{uncertainty_phrase} listed below."
 )
 RULE_LABELS = {"prolonged_presence": "prolonged presence", "restricted_entry": "restricted entry"}
 
@@ -68,8 +68,8 @@ RISK_CANDIDATE = (
 )
 SUMMARY_CANDIDATE = (
     "{title}. A possible {phrase} was detected from {start_time} to {end_time} ({duration} s){placement}. The configured "
-    "{rule_label} condition was met. Review priority: {priority} ({policy_id}). {uncertainty_count} "
-    "uncertainties are listed below."
+    "{rule_label} condition was met. Review priority: {priority} ({policy_id}). "
+    "{uncertainty_phrase} listed below."
 )
 UNCERTAINTY_CANDIDATE_RELIABILITY = (
     "Automated detection of this object class is unreliable at this distance. The video does not establish "
@@ -81,3 +81,8 @@ UNCERTAINTY_LOW_PEAK = "Peak detection confidence was below 0.6."
 UNCERTAINTY_FEW_CONFIRMATIONS = "The candidate was confirmed in only {count} sampled frames."
 UNCERTAINTY_TRACK_LOST = "The track was lost at {time}; the actual exit time is unknown."
 UNCERTAINTY_VIDEO_END = "The video ended at {time} while the track was still in the zone."
+
+
+def uncertainty_phrase(count: int) -> str:
+    """'1 uncertainty is' / '2 uncertainties are' (the summaries end with 'listed below.')."""
+    return "1 uncertainty is" if count == 1 else f"{count} uncertainties are"

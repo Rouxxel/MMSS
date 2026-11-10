@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     face_model_path: str = "models/yunet.onnx"  #Docker sets /models/yunet.onnx
     plate_model: str = ""
     plate_fallback: str = "vehicle_lower_band"
+    #Width the face detector sees. Small faces vanish when a 1080p frame is shrunk to 640 (measured in Phase 8: 3 faces
+    #found at 640 against 98 at 1920 on 8 frames of the crowd clip). 1280 matches the largest stored or served frame
+    #(MAX_WIDTH in frame_store) and, with the score below, left no face detectable in the stored output of that clip
+    #outside the blurred areas, at about 47 ms per 1080p frame against 83 ms at 1920.
+    redaction_inference_width: int = Field(default=1280, ge=320, le=3840)
+    #Lowest face score that is blurred. 0.3 blurs about 0.1% more of the frame than 0.5 and covers most of the tiny
+    #faces that 0.5 missed (Phase 8 measurement). Wrongly blurring a spot is cheap; missing a face is not.
+    redaction_face_score: float = Field(default=0.3, ge=0.05, le=0.9)
     redaction_padding: float = 0.25
     redaction_hold_frames: int = 3
 

@@ -64,8 +64,8 @@ def run(context: InvestigatorContext, llm: Optional[LLMClient] = None) -> tuple[
             fields = dict(
                 title=context.title, phrase=phrase(rule), start_time=detected.display_time, end_time=cleared.display_time,
                 duration=f"{cleared.timestamp - detected.timestamp:.1f}", rule_label=templates.CANDIDATE_RULE_LABELS[rule.rule_id],
-                priority=context.priority, policy_id=context.policy_id, uncertainty_count=len(uncertainties),
-                placement=placement_text(context.events),
+                priority=context.priority, policy_id=context.policy_id,
+                uncertainty_phrase=templates.uncertainty_phrase(len(uncertainties)), placement=placement_text(context.events),
             )
             template_text = templates.SUMMARY_CANDIDATE.format(**fields)
             if not context.priority:
@@ -77,7 +77,7 @@ def run(context: InvestigatorContext, llm: Optional[LLMClient] = None) -> tuple[
                 entry_time=entry.display_time, exit_phrase=exit_phrase(exit_event), exit_time=exit_event.display_time,
                 dwell=f"{float(exit_event.attributes.get('dwell_seconds', 0)):.1f}",
                 rule_label=templates.RULE_LABELS.get(rule.rule_id, rule.rule_id), priority=context.priority,
-                policy_id=context.policy_id, uncertainty_count=len(uncertainties),
+                policy_id=context.policy_id, uncertainty_phrase=templates.uncertainty_phrase(len(uncertainties)),
             )
             template_text = (templates.SUMMARY if context.priority else templates.SUMMARY_NO_PRIORITY).format(**fields)
         reply, generation = narrate(

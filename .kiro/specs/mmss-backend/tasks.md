@@ -46,7 +46,7 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Demo: a live run from the simulator shows blurred annotated frames and an alert
   - _Requirements: 16.1 to 16.10_
 
-- [ ] 9. Phase 8: Hardening and delivery (Nov 30 to Dec 2), subtasks B8.1 to B8.9
+- [ ] 9. Phase 8: Hardening and delivery (Nov 30 to Dec 2), subtasks B8.1 to B8.9 (B8.1, B8.3 to B8.8 done; B8.2 and B8.9 open)
   - Real-footage scenarios, redaction report, 10 identical offline runs, logs, performance table, docs sync, final pins, safety review, no unblurred faces or plates anywhere
   - _Requirements: 11.7, 12.1 to 12.5_
 

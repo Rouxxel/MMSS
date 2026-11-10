@@ -228,3 +228,15 @@ Measured in `ml/eval/` and published in the README and model cards:
 - Any code path that writes, serves, or sends an image has a test proving it needs a `RedactedFrame`.
 - Any new alert or title text has a snapshot test and a prohibited-term test.
 - Any new detector adapter has a `FakeDetector` scenario test and a documented evaluation.
+
+### 10.7 Phase 6 to 8 additions (what exists in `backend/tests/`)
+
+- **Verification and alerts** (`integration/test_phase6_verification.py`, `unit/test_phase6_logic.py`): S-12, S-14, S-15 and S-22 with `StubVisionClient` and a local webhook receiver; alert template snapshots with a prohibited-term check (P-20); the verdict merge table; the rate limiter and answer cache; INV-17 (raw arrays rejected by crops and the vision client); INV-19 (a verdict never dismisses an incident or drops a priority below low); acknowledging an alert leaves the incident untouched.
+- **Live and access** (`integration/test_phase7_live.py`, `unit/test_phase7_logic.py`): the `live-disabled` gate, the signed cookie, sources (authorization, encrypted storage, masked URLs, INV-20, `source-in-use`), a scripted live run through the real pipeline for S-20 (the stream drops and returns) and S-21 (analysis slower than the camera), P-19 (backlog never above one frame, bounded frame age), the pre-roll rule (no frames stored without an open incident) and retention (only old live runs are deleted).
+- **Logging** (`unit/test_logging.py`): one JSON object per line with `session_id`, `run_id`, `incident_id`; credentials in URLs and `key=value` secrets are scrubbed, including inside exception text (NFR-12).
+- **Offline** (`integration/test_phase8_offline.py`): with the text model, the vision model, live mode and the webhook off, a candidate goes through pipeline, verification, investigation, alert and report without one non-loopback connection.
+- **Redaction settings** (`unit/test_phase8_redaction.py`): default width and score, range checks, plumbing through the factory, and no setting that turns redaction off.
+- **Real footage, `slow`** (`integration/test_phase8_real_footage.py`): needs `MMSS_TEST_CLIP`. Two identical real runs (NFR-4); counts and priorities equal the golden file and timestamps stay within 1.0 s; every face visible in the 1280 px output lies inside a blurred area. Golden values belong to one clip (SHA-256 in the golden file); set `MMSS_UPDATE_GOLDEN=1` to rewrite them after an intended change.
+- **Determinism over the API** (done by hand, not a committed test): ten consecutive runs of the crowd clip in the Docker stack with the text and vision models off gave 193 events and 17 incidents every time, with identical event sequences, incident titles, priorities and times, all incidents in `awaiting_human_review` with complete findings and a report.
+
+Commands: `python -m pytest -q` (default, excludes `slow` and `llm`; 325 tests at the end of Phase 8), `python -m pytest -m slow tests/integration/test_phase8_real_footage.py` (about 2 minutes).

@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 import threading
 import time
-from typing import Callable
+from typing import Callable, Optional
 
 #Third-party imports
 from dotenv import load_dotenv
@@ -37,12 +37,13 @@ from src.pipeline.run_analysis import run_analysis
 from src.redaction.factory import build_redactor
 from src.models.run import RunConfig
 from src.pipeline.run_analysis import LiveHooks
-from src.resources.db.models import AnalysisRunRecord, JobRecord, SessionRecord, SourceRecord
+from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord, SessionRecord, SourceRecord
 from src.services import retention_service
 from src.services.live_service import LiveViewWriter
 from src.sources.secrets import decrypt_url
 from src.video.live import LatestFrameReader, LiveSource, capture_for
 from src.resources.db.session import get_session_factory
+from src.utils import log_context
 from src.utils.custom_logger import log_handler
 from src.verification.service import verify_incident
 from src.verification.verifiers import build_second_opinion, build_vision_client
@@ -201,19 +202,35 @@ def process_one(job_type: str) -> bool:
         job = queue.claim(db, [job_type])
     if job is None:
         return False
-    log_handler.info(f"Job started job_id={job.job_id} type={job.type}")
-    status, error = "failed", None
-    try:
-        with HeartbeatThread(_session, job.job_id):
-            status = HANDLERS[job.type](job)
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        error = f"{type(exc).__name__}: {exc}"[:500]
-        log_handler.error(f"Job failed job_id={job.job_id} error={type(exc).__name__}")
-        if job.type in RUN_JOB_TYPES:  #An incident job that fails must not fail the whole run
-            _fail_run(job)
-    with _session() as db:
-        queue.finish(db, job.job_id, status, error if status == "failed" else None)
+    with log_context.bind(session_id=_session_id_of(job), run_id=job.run_id, incident_id=job.incident_id):
+        log_handler.info(f"Job started job_id={job.job_id} type={job.type}")
+        status, error = "failed", None
+        try:
+            with HeartbeatThread(_session, job.job_id):
+                status = HANDLERS[job.type](job)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            error = f"{type(exc).__name__}: {exc}"[:500]
+            log_handler.error(f"Job failed job_id={job.job_id} error={type(exc).__name__}")
+            if job.type in RUN_JOB_TYPES:  #An incident job that fails must not fail the whole run
+                _fail_run(job)
+        with _session() as db:
+            queue.finish(db, job.job_id, status, error if status == "failed" else None)
     return True
+
+
+def _session_id_of(job: JobRecord) -> Optional[str]:
+    """The session a job belongs to, for log context only. Never raises."""
+    try:
+        with _session() as db:
+            if job.run_id:
+                run = db.get(AnalysisRunRecord, job.run_id)
+                return run.session_id if run else None
+            if job.incident_id:
+                incident = db.get(IncidentRecord, job.incident_id)
+                return incident.session_id if incident else None
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+    return None
 
 
 def _fail_run(job: JobRecord) -> None:

@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document version | 0.2 (draft) |
-| Last updated | 2026-11-07 |
+| Last updated | 2026-12-01 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [PRD.md](../product/PRD.md) |
 
 This document lists the technologies MMSS uses, why each was chosen, and the licensing constraints that shaped the choices.
@@ -63,9 +63,8 @@ This document lists the technologies MMSS uses, why each was chosen, and the lic
 | Tool | Choice | Notes |
 | --- | --- | --- |
 | Python | 3.12 | Broad wheel support for PyTorch, OpenCV, and Shapely. |
-| Package manager | uv | Fast installs and a committed `uv.lock`. Already anticipated by the repo `.gitignore`. |
-| Lint and format | Ruff (lint + format) | One tool for both. |
-| Type checking | mypy (strict on `schemas`, `events`, `orchestration`, `agents`) | Strictness where contracts live. |
+| Package manager | pip with `requirements.txt` and `requirements-dev.txt` | Exact pins (`package==x.y.z`). CPU-only PyTorch comes from `--extra-index-url`. This replaced the `uv` plan: the template already used pip, and Docker builds are the same either way. |
+| Lint | pylint with `backend/.pylintrc` | Score 9.9 or higher. Type hints on every public function. |
 | Tests | pytest, Hypothesis, pytest-cov, httpx (`TestClient`) | Hypothesis drives the property-based tests in [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md). |
 
 ### 3.2 Why FastAPI + Pydantic
@@ -107,7 +106,7 @@ Measured with `scripts/benchmark_detector.py` on the development laptop (CPU onl
 | RF-DETR Small | 640 | 643 | 585 |
 | RF-DETR Small | 960 | 649 | 644 |
 
-Redaction alone costs about 10 to 12 ms per 1080p frame (`scripts/benchmark_redaction.py`), under 5% of the Nano detector time (NFR-13 budget: 25%).
+Redaction alone cost about 10 to 12 ms per 1080p frame at width 640 (`scripts/benchmark_redaction.py`), under 5% of the Nano detector time (NFR-13 budget: 25%). That setting missed most small faces; the production setting is now width 1280 at about 47 ms, about 15% of the 0.318 s per-frame total (see 3.6.2).
 
 End to end in Docker (worker container, 69 sampled frames of the crowd clip at 5 fps, with detection, redaction, tracking, events and database writes): 0.43 s per sampled frame at width 640 and 0.65 s at width 960.
 
@@ -116,6 +115,24 @@ End to end in Docker (worker container, 69 sampled frames of the crowd clip at 5
 - Default `INFERENCE_MAX_WIDTH`: **640**. Width 960 costs about 50% more time per frame.
 - Default `DEFAULT_SAMPLING_FPS`: stays **5**.
 - **NFR-1** (2-minute 1080p clip in 4 minutes or less): 600 sampled frames at about 0.4 s is about 240 s, right at the limit on this laptop. If the demo clip runs long, use 3 fps (about 145 s) and say so in the write-up. Re-measure on the demo machine before recording.
+
+#### 3.6.2 Final performance table (Phase 8, 2026-12-01)
+
+Measured on the development laptop, CPU only, nothing else running. The crowd clip is 13.6 s at 25 fps, 1920x1080, which gives 69 sampled frames at 5 fps. Times are for the Docker worker unless stated.
+
+| Stage or adapter | Measured | How |
+| --- | --- | --- |
+| `general` (RF-DETR Nano, width 640) plus redaction (width 1280, score 0.3), ByteTrack, event engine, database writes | **0.318 s per sampled frame** (warm average of 3 runs: 0.300, 0.315, 0.338; the first run after a restart took 0.409 s) | Run status polled through the API: `queued` to frames done, 69 frames, 20.7 to 23.3 s |
+| Face redaction alone (YuNet at width 1280, score 0.3, plus pixelation) | about 47 ms per 1080p frame (median over 6 frames of the crowd clip). The earlier 8 to 10 ms was at width 640, which missed most small faces (PRIVACY_REDACTION section 7.1). | Probe on 6 real frames; `scripts/benchmark_redaction.py` times noise images at width 640 only |
+| Whole run including the four agents for 17 incidents (LLM off) | 21.8 to 24.9 s warm (29.8 s for the first run) | Same polling, until `completed` |
+| Second-opinion detector for verification (RF-DETR Small, or Nano if the Small weights are absent) | runs once per candidate incident on up to three crops, not per frame | Not benchmarked separately: crops are small, and the job runs in its own worker loop |
+| `weapons`, `hazards`, `signs` specialist adapters | **not measured** | Their weights do not exist yet (model track). The bank reports them as unavailable. |
+| Live run, Docker, simulator on the same CPU | about 0.5 processed frames per second at a 5 fps sampling rate; frames are dropped by design, delay stays bounded | Measured in Phase 7 while the x264 simulator competed for the CPU. A real camera needs no encoder, so expect more. |
+
+- **NFR-1** (2-minute 1080p clip, 4 minutes or less): 600 sampled frames at 0.318 s is about **191 s**. Met on this machine with a margin of about 50 s. The margin was larger (167 s) before the face detector was widened to find small faces; privacy was judged worth the 50 ms per frame. It was not tested on a second machine. Setting `REDACTION_INFERENCE_WIDTH=960` saves about 30 ms per frame and finds fewer small faces.
+- **NFR-2** (agent workflow for one incident, LLM off, 2 s or less): investigations run in parallel with frame processing, and after the last frame the remaining ones finished within 1.1 to 1.6 s (difference between "frames done" and "completed" in four runs at the earlier redaction setting; not re-timed). A single incident was not timed on its own. With the LLM on it was not measured: no model endpoint was available (task B4.9 stays open).
+- **Image size:** `mmss-api` and `mmss-worker` are 4.58 GB each (same image, shared layers on disk). PyTorch CPU, RF-DETR and the model weights make up most of it. The first cold build downloads several GB and was not timed; rebuilds after a code change reuse the weights layer and take well under a minute for the code layers.
+- The detector benchmark in section 3.6.1 is kept for the width and model comparison. Its end-to-end figure of 0.43 s per frame was measured while other work ran on the machine; the figure above is the quiet-machine value.
 
 ### 3.7 LLM integration
 
@@ -150,8 +167,8 @@ Key frontend decisions:
 | Service | Image base | Ports | Notes |
 | --- | --- | --- | --- |
 | `db` | `postgres:17` | 5432 (internal only) | Named volume `mmss-db`. |
-| `api` | `python:3.12-slim` + backend | `127.0.0.1:8000` | Runs Alembic migrations on start, then Uvicorn. |
-| `worker` | Same image as `api` | none | Runs `python -m app.worker`. Mounts the same data volume. |
+| `api` | `python:3.12-slim` + backend | `127.0.0.1:8080` (container port 8000) | Runs Alembic migrations on start, then Uvicorn. |
+| `worker` | Same image as `api` | none | Runs `python worker.py` (analysis, live runs, verification, investigation, retention sweep). Mounts the same data volume. |
 | `web` | `node:24-slim` + frontend | `127.0.0.1:3000` | Next.js production build. |
 
 Volumes: `mmss-data` (videos, frames, evidence, reports) shared by `api` and `worker`; `mmss-db` for Postgres.
@@ -171,22 +188,23 @@ Model weights are downloaded during `docker build` into the image, so no downloa
 | `DETECTOR_MODEL` | `rfdetr-nano` | Detector variant |
 | `INFERENCE_MAX_WIDTH` | `640` | Downscale frames to this width before inference |
 | `LLM_ENABLED` | `false` | Turn LLM narratives on or off |
-| `LLM_PROVIDER` | `openai_compatible` | `openai_compatible` or `stub` |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint |
 | `LLM_API_KEY` | (empty) | Secret. Never logged. Never committed. |
 | `LLM_MODEL` | (empty, must be set when enabled) | Model name |
 | `LLM_TIMEOUT_SECONDS` | `20` | Per-request timeout |
 | `CORS_ORIGINS` | `http://localhost:3000` | Only needed if the API is called directly |
 | `LOG_LEVEL` | `INFO` | Logging level |
+| `LOG_FORMAT` | `json` | `json` (one object per line with `session_id`, `run_id`, `incident_id`) or `text`. Credentials in URLs are always scrubbed. |
 | `HOST` | `127.0.0.1` | API listen address. Compose sets `0.0.0.0` inside the container; the published port is bound to `127.0.0.1`. |
 | `DETECTOR_BANK` | `config/detector_bank.json` | Adapters, groups, schedules, thresholds |
 | `FACE_MODEL_PATH` | `/models/yunet.onnx` | Face detector weights baked into the image |
-| `PLATE_MODEL` | `rfdetr-plates` | Plate detector name, or empty to use the fallback only |
+| `PLATE_MODEL` | (empty) | Plate detector name; empty uses the vehicle-lower-band fallback only (no plate model is shipped) |
 | `PLATE_FALLBACK` | `vehicle_lower_band` | Plate fallback behavior |
 | `REDACTION_PADDING` | `0.25` | Box expansion when blurring |
 | `REDACTION_HOLD_FRAMES` | `3` | Sampled frames to keep the last boxes |
 | `CONFIRM_K`, `CONFIRM_M` | `3`, `5` | Frames needed to confirm a candidate |
 | `VERIFY_CROP_REDETECT` | `true` | Run the second-opinion detector |
+| `VERIFY_MODEL` | `rfdetr-small` | Second-opinion detector; falls back to the Nano weights when the Small file is absent |
 | `VLM_ENABLED` | `false` | Enable vision-language verification |
 | `VLM_BASE_URL`, `VLM_API_KEY`, `VLM_MODEL` | (empty) | Multimodal endpoint. Key is a secret. |
 | `VLM_TIMEOUT_SECONDS` | `30` | Per-request timeout |
@@ -197,6 +215,10 @@ Model weights are downloaded during `docker build` into the image, so no downloa
 | `MMSS_SECRET_KEY` | (empty) | Required for live mode. Encrypts camera URLs. Secret. |
 | `MAX_LIVE_SOURCES` | `1` | Concurrent live runs |
 | `LIVE_PREROLL_SECONDS` | `10` | In-memory redacted frames kept for evidence |
+| `LIVE_MAX_FRAME_AGE_SECONDS` | `2.0` | A live frame older than this is skipped |
+| `LIVE_OFFLINE_AFTER_SECONDS` | `15` | No frame for this long marks the source offline |
+| `LIVE_MAX_RUN_HOURS` | `12` | A live run stops by itself after this long |
+| `AUTH_COOKIE_HOURS` | `12` | Lifetime of the access cookie |
 | `RETENTION_DAYS` | `7` | Delete live data after this many days |
 
 `backend/.env.example` with these keys and no secrets is committed. `backend/.env` is ignored by git. Docker Compose reads `backend/.env` for the api and worker services (container paths and the database URL are set by `docker-compose.yml`). The frontend has its own environment file if it needs one; there is no root `.env.example`.
@@ -223,7 +245,7 @@ The blueprint proposes a YOLO-family detector. The common way to use one is the 
 
 ## 7. Version policy
 
-- Use the latest stable release of each dependency at project setup (Phase 1), then pin exact versions in `uv.lock` and `package-lock.json`.
+- Dependencies are pinned to exact versions in `backend/requirements.txt` and `backend/requirements-dev.txt` (and `package-lock.json` for the frontend). Nothing uses a range.
 - Do not upgrade major versions after the Phase 3 milestone unless a bug forces it.
 - Record the chosen versions in the root README for judges.
 

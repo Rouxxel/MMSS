@@ -26,6 +26,7 @@ load_dotenv()
 from src.auth.gate import access_gate
 from src.core_specs.configuration.config_loader import config_loader
 from src.core_specs.configuration.settings import get_settings
+from src.utils import log_context
 from src.utils.custom_logger import log_handler
 from src.utils.limiter import limiter
 from src.utils.problem_details import register_exception_handlers
@@ -86,6 +87,16 @@ app = FastAPI(
     generate_unique_id_function=_route_name_as_id,
     dependencies=[Depends(access_gate)],  #No-op unless MMSS_ACCESS_TOKEN is set
 )
+
+@app.middleware("http")
+async def bind_log_ids(request, call_next):
+    """Attach session_id / run_id / incident_id found in the path to this request's log lines."""
+    token = log_context.set_ids(**log_context.ids_from_path(request.url.path))
+    try:
+        return await call_next(request)
+    finally:
+        log_context.reset_ids(token)
+
 
 app.state.limiter = limiter
 register_exception_handlers(app)

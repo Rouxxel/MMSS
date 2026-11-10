@@ -104,16 +104,41 @@ Target to aim for, then measure: face recall of at least 95% for faces taller th
 
 Keep test images out of the repository unless their license permits redistribution. Do not commit footage of people who did not consent.
 
+### 7.1 Status after Phase 8 (what was measured and what was not)
+
+**Not measured: recall on a labeled set.** No labeled, consented or licensed face set exists in the repository, so the 95% target above is **unverified**. Task B8.2 stays open until the team provides one (see "Open items" at the end of this section).
+
+**Measured on the development crowd clip** (`people-walking.mp4`, 1920x1080, top-down, mostly tiny faces; not a labeled set, so these are counts, not recall):
+
+| Face detector setting | Faces found on 8 sample frames | Median time per 1080p frame |
+| --- | --- | --- |
+| Width 640, score 0.5 (the original setting) | 3 | 8 ms |
+| Width 960, score 0.5 | 34 | 17 ms |
+| Width 1280, score 0.5 | 75 | 31 ms |
+| Width 1920, score 0.5 | 98 | 71 ms |
+| Width 1280, score 0.3 (**current default**) | 107 boxes over 6 frames | 47 ms |
+| Width 1920, score 0.3 | 123 boxes over 6 frames | 83 ms |
+
+- The original setting blurred almost nothing on this clip. This was found by the Phase 8 scan of stored frames and fixed by raising the width and lowering the score.
+- With the current defaults, the pipeline blurs 1118 faces in the 69 sampled frames of the clip. The blurred area per frame stays below 0.3% of the frame, so the extra blur is cheap.
+- **Guarantee that is tested** (`slow` test `test_every_face_visible_in_the_output_image_lies_inside_a_blurred_area`): every face that a detector finds in the *unblurred* 1280 px version of six frames (the largest size that is stored or served) lies inside an area the redactor blurs. Zero misses. This is a statement about this clip and this detector family, not about faces in general.
+- **Limits.** Faces smaller than 8 px at inference width are ignored by design. Profile, masked, backlit and reflected faces were not examined. Plates have only the fallback (the lower band of vehicle boxes) and no measurement at all.
+- **The stored-frame scan** (`scripts/scan_stored_frames.py`) re-detects pixelated blocks as faces, so it flags most frames even when the blur is correct. It is a tripwire for a skipped blur, not proof (see the script header).
+- **Uploaded originals are stored unblurred.** In file mode the original upload stays on the local volume for playback until the session is deleted (SAFETY_AND_PRIVACY section 5.1). Only derived frames, evidence images, crops and everything served by the live view are redacted. Live mode never stores raw frames.
+
+**Open items** (need the team): a labeled set to measure recall per face size; a plate dataset and model; a frame-by-frame check of the demo recording for unblurred faces before it is published.
+
 ## 8. Configuration
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FACE_MODEL_PATH` | `/models/yunet.onnx` | Face detector weights, baked into the image |
-| `PLATE_MODEL` | `rfdetr-plates` | Plate detector name from the detector registry, or empty for fallback only |
+| `PLATE_MODEL` | (empty) | Plate detector name from the detector registry; empty (the default) uses the fallback only. No plate model is shipped. |
 | `PLATE_FALLBACK` | `vehicle_lower_band` | Fallback behavior |
 | `REDACTION_PADDING` | `0.25` | Box expansion |
 | `REDACTION_HOLD_FRAMES` | `3` | Frames to keep the last boxes |
-| `REDACTION_INFERENCE_WIDTH` | `640` | Width for face and plate detection |
+| `REDACTION_INFERENCE_WIDTH` | `1280` | Width the face detector sees. Equal to the largest stored or served frame. 640 missed most small faces (section 7.1). |
+| `REDACTION_FACE_SCORE` | `0.3` | Lowest face score that is blurred. Lower blurs more spots and misses fewer faces. |
 
 ## 9. Tests
 
