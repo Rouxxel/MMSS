@@ -24,7 +24,7 @@ from src.utils.ids import new_id
 from src.utils.problem_details import MmssError
 from src.zones.geometry import ZoneInvalid, build_polygon
 
-MAX_ZONES_MVP = 1
+MAX_ZONES = 8  #Same limit as the request model; the event engine keeps one state machine per (track, zone)
 
 
 def _load(db: DbSession, session_id: str) -> list[ZoneRecord]:
@@ -42,8 +42,17 @@ def get_zones(db: DbSession, session_id: str) -> ZonesResponse:
 def put_zones(db: DbSession, session_id: str, zones: list[ZoneInput]) -> ZonesResponse:
     """Replace all zones. Zone IDs are kept for zones sent back with a known zone_id."""
     session = require_session(db, session_id)
-    if len(zones) > MAX_ZONES_MVP:
-        raise MmssError("zone-invalid", 422, f"This version supports at most {MAX_ZONES_MVP} zone per session.")
+    if len(zones) > MAX_ZONES:
+        raise MmssError("zone-invalid", 422, f"A session supports at most {MAX_ZONES} zones.")
+    names: dict[str, int] = {}
+    for index, zone in enumerate(zones):  #Incident titles and reports name the zone, so names must tell zones apart
+        key = " ".join(zone.name.split()).casefold()
+        if key in names:
+            raise MmssError(
+                "zone-invalid", 422, "Zone names must be different from each other.",
+                errors=[{"field": f"zones[{index}].name", "reason": f"same name as zones[{names[key]}]"}],
+            )
+        names[key] = index
     for index, zone in enumerate(zones):
         try:
             build_polygon(zone.polygon)

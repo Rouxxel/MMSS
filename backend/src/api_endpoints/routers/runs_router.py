@@ -20,7 +20,8 @@ from src.api_endpoints.routers.shared import ERROR_RESPONSES
 from src.models.id_types import RunId, SessionId
 from src.models.run import AnalysisRun, AnalyzeRequest, RunList, RunStatusResponse
 from src.resources.db.session import get_db
-from src.services import runs_service
+from src.models.run_compare import RunComparison
+from src.services import compare_service, runs_service
 from src.utils.limiter import limiter as SlowLimiter
 from src.utils.route_config import limit_for, resource_cfg, route_path
 
@@ -46,6 +47,17 @@ def start_analysis(
 def cancel_run(request: Request, run_id: RunId, db: DbSession = Depends(get_db)) -> AnalysisRun:
     """Cancel an active run. Events produced so far are kept."""
     return runs_service.cancel_run(db, run_id)
+
+
+@router.get(route_path("runs", "compare"), response_model=RunComparison)
+@SlowLimiter.limit(limit_for("runs", "compare"))
+def compare_runs(
+    request: Request, session_id: SessionId, base_run_id: RunId | None = Query(default=None),
+    other_run_id: RunId | None = Query(default=None), db: DbSession = Depends(get_db),
+) -> RunComparison:
+    """Compare two runs of a session: configuration differences, event counts and matched incidents.
+    Without parameters it compares the latest run with the run before it."""
+    return compare_service.compare_runs(db, session_id, base_run_id, other_run_id)
 
 
 @router.get(route_path("runs", "list"), response_model=RunList)

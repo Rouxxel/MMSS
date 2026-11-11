@@ -661,6 +661,111 @@
         "title": "BoundingBox",
         "type": "object"
       },
+      "ComparedRun": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence_threshold": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence Threshold",
+            "type": "number"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RunCounts"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "run_id": {
+            "pattern": "^run_[0-9A-HJKMNP-TV-Z]{26}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sampling_fps": {
+            "minimum": 0.0,
+            "title": "Sampling Fps",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "sampling_fps",
+          "confidence_threshold",
+          "counts"
+        ],
+        "title": "ComparedRun",
+        "type": "object"
+      },
+      "ComparisonSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "only_in_base": {
+            "minimum": 0.0,
+            "title": "Only In Base",
+            "type": "integer"
+          },
+          "only_in_other": {
+            "minimum": 0.0,
+            "title": "Only In Other",
+            "type": "integer"
+          },
+          "priority_changed": {
+            "minimum": 0.0,
+            "title": "Priority Changed",
+            "type": "integer"
+          },
+          "same": {
+            "minimum": 0.0,
+            "title": "Same",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "same",
+          "priority_changed",
+          "only_in_base",
+          "only_in_other"
+        ],
+        "title": "ComparisonSummary",
+        "type": "object"
+      },
+      "ConfigDifference": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "other": {
+            "title": "Other",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "base",
+          "other"
+        ],
+        "title": "ConfigDifference",
+        "type": "object"
+      },
       "DetectionFrame": {
         "additionalProperties": false,
         "description": "All detections of one analyzed frame. Frames without detections are still listed.",
@@ -1090,6 +1195,32 @@
         "title": "EventType",
         "type": "string"
       },
+      "EventTypeCount": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "minimum": 0.0,
+            "title": "Base",
+            "type": "integer"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "other": {
+            "minimum": 0.0,
+            "title": "Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_type",
+          "base",
+          "other"
+        ],
+        "title": "EventTypeCount",
+        "type": "object"
+      },
       "EvidenceItem": {
         "additionalProperties": false,
         "properties": {
@@ -1465,6 +1596,125 @@
           "updated_at"
         ],
         "title": "Incident",
+        "type": "object"
+      },
+      "IncidentBrief": {
+        "additionalProperties": false,
+        "properties": {
+          "end_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Seconds"
+          },
+          "incident_id": {
+            "pattern": "^inc_[0-9A-HJKMNP-TV-Z]{26}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "review_priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPriority"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_seconds": {
+            "minimum": 0.0,
+            "title": "Start Seconds",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IncidentStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "required": [
+          "incident_id",
+          "title",
+          "status",
+          "start_seconds"
+        ],
+        "title": "IncidentBrief",
+        "type": "object"
+      },
+      "IncidentComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "same",
+              "priority_changed",
+              "only_in_base",
+              "only_in_other"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "zone_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name"
+          }
+        },
+        "required": [
+          "outcome",
+          "rule_id"
+        ],
+        "title": "IncidentComparison",
         "type": "object"
       },
       "IncidentDetail": {
@@ -2497,6 +2747,68 @@
           "rule_id"
         ],
         "title": "RuleTriggered",
+        "type": "object"
+      },
+      "RunComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/ComparedRun"
+          },
+          "config_differences": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigDifference"
+            },
+            "title": "Config Differences",
+            "type": "array"
+          },
+          "event_counts": {
+            "items": {
+              "$ref": "#/components/schemas/EventTypeCount"
+            },
+            "title": "Event Counts",
+            "type": "array"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentComparison"
+            },
+            "title": "Incidents",
+            "type": "array"
+          },
+          "note": {
+            "default": "Track numbers are not stable across runs. Incidents are matched by rule, zone, object and overlapping time. A difference between runs describes the effect of the configuration; it does not say which run is right.",
+            "title": "Note",
+            "type": "string"
+          },
+          "other": {
+            "$ref": "#/components/schemas/ComparedRun"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ComparisonSummary"
+          }
+        },
+        "required": [
+          "session_id",
+          "base",
+          "other",
+          "config_differences",
+          "event_counts",
+          "incidents",
+          "summary"
+        ],
+        "title": "RunComparison",
         "type": "object"
       },
       "RunConfig": {
@@ -4122,7 +4434,7 @@
       },
       "ZonesPut": {
         "additionalProperties": false,
-        "description": "Body of ``PUT /zones``. Replaces all zones (MVP: exactly one, enforced by the service).",
+        "description": "Body of ``PUT /zones``. Replaces all zones (up to 8, with different names).",
         "properties": {
           "zones": {
             "items": {
@@ -5932,6 +6244,94 @@
           }
         },
         "summary": "List Runs",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/runs/compare": {
+      "get": {
+        "description": "Compare two runs of a session: configuration differences, event counts and matched incidents.\nWithout parameters it compares the latest run with the run before it.",
+        "operationId": "compare_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "base_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^run_[0-9A-HJKMNP-TV-Z]{26}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^run_[0-9A-HJKMNP-TV-Z]{26}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Other Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Compare Runs",
         "tags": [
           "runs"
         ]

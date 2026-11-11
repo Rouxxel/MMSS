@@ -32,6 +32,7 @@ Endpoints from the blueprint are kept. Additions needed by the UI and privacy re
 | POST | `/api/sessions/{session_id}/analyze` | Start a new analysis run | Returns 202 |
 | POST | `/api/runs/{run_id}/cancel` | Cancel an active run | **new** |
 | GET | `/api/sessions/{session_id}/runs` | List runs | **new** |
+| GET | `/api/sessions/{session_id}/runs/compare` | Compare two runs: configuration differences, event counts, matched incidents (`?base_run_id=&other_run_id=`) | **new**, stretch |
 | GET | `/api/sessions/{session_id}/status` | Status and progress of the latest (or given) run | |
 | GET | `/api/sessions/{session_id}/detections` | Detections grouped by frame, by time window | **new** |
 | GET | `/api/sessions/{session_id}/events` | Events, incremental | |
@@ -172,7 +173,7 @@ Returns a redacted JPEG (faces and plates blurred) of the frame nearest to `t` (
 ```
 
 - Replaces all zones. Zone IDs are kept for zones sent back with their `zone_id`, and generated for new ones.
-- MVP accepts exactly one zone. Multiple zones are a stretch goal; the schema already allows a list.
+- Up to 8 zones per session, with different names (case and spacing ignored); otherwise `zone-invalid`. Zones may overlap. Each zone has its own rules, and each (track, zone) pair has its own entry, dwell and exit events and its own incident.
 - Changing zones never alters past runs, because runs store a snapshot.
 
 Response `200`: `{ "zones": [Zone] }`. Sets session status to `ready` when a video and at least one zone exist.
@@ -188,6 +189,16 @@ Response `200`: `{ "zones": [Zone] }`. Sets session status to `ready` when a vid
 Both fields are optional and fall back to the defaults. `sampling_fps` is clamped to `[0.5, source fps]`. `confidence_threshold` must be in `[0.05, 0.95]`.
 
 Creates an `AnalysisRun` with a config snapshot, enqueues an `analyze_run` job, and returns `202 Accepted` with the run and `Location: /api/sessions/{id}/status?run_id=...`.
+
+**GET /api/sessions/{session_id}/runs/compare** (`?base_run_id=&other_run_id=`)
+
+Side-by-side comparison of two runs of one session, computed from the stored configuration snapshots, event counts and incidents. No model is involved and nothing is re-run. Without parameters it compares the latest run (`other`) with the run before it (`base`). With only `other_run_id` the base is the run before it; with only `base_run_id` the other is the latest run.
+
+- `config_differences`: every setting that differs, as `{field, base, other}` with readable values (`off` for null or false). Zone rules are named by zone, for example `zone 'Left bay': dwell_threshold_seconds`.
+- `event_counts`: per event type, the count in each run.
+- `incidents`: one entry per finding. Incidents match when they have the same rule, zone, object group and class and their time intervals intersect (track numbers are not stable across runs). Outcome is `same`, `priority_changed`, `only_in_base` or `only_in_other`. Matching is greedy by largest overlap and deterministic.
+- `summary` counts the four outcomes. `note` is a fixed sentence: a difference describes the effect of the configuration and does not say which run is right.
+- `404 not-found` when the session has fewer than two runs, a run does not belong to the session, or there is no earlier or later run to pair with.
 
 **POST /api/runs/{run_id}/cancel**
 

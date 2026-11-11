@@ -54,7 +54,7 @@ class Zone(MmssModel):
 
 
 class ZonesPut(MmssModel):
-    """Body of ``PUT /zones``. Replaces all zones (MVP: exactly one, enforced by the service)."""
+    """Body of ``PUT /zones``. Replaces all zones (up to 8, with different names)."""
 
     zones: list[ZoneInput] = Field(max_length=8)
 

@@ -108,7 +108,8 @@
                 "analyze": {"endpoint_route": "/sessions/{session_id}/analyze", "request_limit": 120, "unit_of_time_for_limit": "m"},
                 "cancel": {"endpoint_route": "/runs/{run_id}/cancel", "request_limit": 120, "unit_of_time_for_limit": "m"},
                 "list": {"endpoint_route": "/sessions/{session_id}/runs", "request_limit": 600, "unit_of_time_for_limit": "m"},
-                "status": {"endpoint_route": "/sessions/{session_id}/status", "request_limit": 600, "unit_of_time_for_limit": "m"}
+                "status": {"endpoint_route": "/sessions/{session_id}/status", "request_limit": 600, "unit_of_time_for_limit": "m"},
+                "compare": {"endpoint_route": "/sessions/{session_id}/runs/compare", "request_limit": 120, "unit_of_time_for_limit": "m"}
             }
         },
         "detections": {

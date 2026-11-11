@@ -323,9 +323,9 @@ Goal: analyze a stream from a camera the team owns, with blurred frames only, re
 
 ## Phase 9: Stretch (only after G1 and G2)
 
-- [ ] B9.1 Model-requested verification: whitelisted `request_verification` tool for a text agent, rate limited, logged, policy still decides.
-- [ ] B9.2 Run comparison endpoint.
-- [ ] B9.3 Multiple zones.
+- [ ] B9.1 Model-requested verification: whitelisted `request_verification` tool for a text agent, rate limited, logged, policy still decides. **Not started, on purpose.** Automatic verification already runs for every candidate incident, so a model asking for it would only repeat that. A useful version needs a design decision (see the Phase 9 note in chat).
+- [x] B9.2 Run comparison endpoint. Done: `GET /sessions/{id}/runs/compare` (pure logic in `investigation/compare.py`; tests `unit/test_phase9_compare_logic.py`, `integration/test_phase9_zones_and_compare.py`). Shows G4: raising the dwell threshold between two runs removes the incident, and the comparison lists the threshold as the only difference.
+- [x] B9.3 Multiple zones. Done: up to 8 zones with different names (the event engine and incident rules already kept one state machine per track and zone); one incident per track and zone; identical results on a second run.
 
 ---
 
