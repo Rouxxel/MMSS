@@ -30,6 +30,7 @@ Rule: never edit a file you do not own. If you need a change, message the owner 
 2. Open your plan file and find the next unchecked subtask (`B<phase>.<n>` or `F<phase>.<n>`). Read the phase header (goal, demo) and the skills listed for the phase.
 3. If the task needs the other side (a real endpoint, a contract field, a Compose change), check the dependency table in the plan. If it is not ready, use mocks (frontend) or fixtures (backend) and move on.
 4. Activate the matching skill so the details are in context.
+5. `.kiro/steering/learnings.md` is always loaded. Check it before debugging anything that looks like an environment quirk, a library pitfall, or an LLM/VLM provider issue — it may already be explained there.
 
 ## Finishing a task
 
@@ -37,8 +38,9 @@ Rule: never edit a file you do not own. If you need a change, message the owner 
 2. The task's demo step works.
 3. Contract changed? See the protocol below.
 4. Tick the subtask `[x]` in your plan file in the same commit. When every subtask of a phase is ticked and the phase demo works, tick the phase in the progress table and in your spec `tasks.md`.
-5. `git pull --rebase`, then push to `main`.
-6. Send a short message if the other person can now use something (for example "B5 is on main, upload and streaming are real").
+5. If the task turned up a non-obvious, reusable gotcha (an environment quirk, a library pitfall, a provider-specific bug), append a short bullet to `.kiro/steering/learnings.md` in the same commit. Skip it if the task went exactly as expected.
+6. `git pull --rebase`, then push to `main`.
+7. Send a short message if the other person can now use something (for example "B5 is on main, upload and streaming are real").
 
 ## Commits
 
@@ -109,6 +111,7 @@ Keep the notes in your own words and send them to the frontend owner, who writes
 - Marking a task done when only the happy path works.
 - Letting mocks drift from the real API. Re-check the contract at each milestone.
 - Leaving hook failures unread. They are cheap early warnings.
+- Rediscovering a gotcha that is already in `.kiro/steering/learnings.md`, or finding one and not writing it down for the next session.
 
 ## v0.2 additions
 
