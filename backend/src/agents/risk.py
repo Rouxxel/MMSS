@@ -81,13 +81,15 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
             schema=RiskReply, texts_of=lambda r: [r.basis], event_ids_of=lambda r: [],
             template=lambda: RiskReply(basis=template_text),
         )
+        #The disclaimer is appended by code, never written by the model or embedded in text a model might see.
+        basis_text = f"{reply.basis} {templates.RISK_DISCLAIMER}"
         step = (RecommendedNextStep.HUMAN_REVIEW_OPTIONAL if priority == "low"
                 else RecommendedNextStep.HUMAN_REVIEW_RECOMMENDED)
         if context.recommended_by_vision == RecommendedNextStep.HUMAN_REVIEW_RECOMMENDED.value:
             step = RecommendedNextStep.HUMAN_REVIEW_RECOMMENDED
         return AgentFinding(
             status=AgentStatus.COMPLETED,
-            interpretations=[Interpretation(text=reply.basis, basis_event_ids=[e.event_id for e in context.events][:12],
+            interpretations=[Interpretation(text=basis_text, basis_event_ids=[e.event_id for e in context.events][:12],
                                             confidence=InterpretationConfidence.HIGH)],
             uncertainties=insufficient, recommended_next_step=step,
             output={"review_priority": priority, "policy_id": policy_id, "policy_version": POLICY_VERSION,

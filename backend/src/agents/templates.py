@@ -20,13 +20,16 @@ BEHAVIOR_ENTRY = (
     "Anonymous track #{track_id} entered {zone} at {entry_time} and {exit_phrase} at {exit_time}, a stay of "
     "{dwell} s. This matches the configured entry rule."
 )
+#The fixed disclaimer is appended by risk.py after this text, never written by a model or
+#embedded in text a model might see, so these templates stop short of it.
+RISK_DISCLAIMER = "Priority reflects configured site rules only and does not indicate intent."
 RISK_PROLONGED = (
     "Review priority {priority} under {policy_id}: the track remained {measured} s against a {threshold} s "
-    "threshold. Priority reflects configured site rules only and does not indicate intent."
+    "threshold."
 )
 RISK_ENTRY = (
     "Review priority {priority} under {policy_id}: the track entered {zone}, which is configured to alert on "
-    "entry. Priority reflects configured site rules only and does not indicate intent."
+    "entry."
 )
 SUMMARY = (
     "{title}. Anonymous track #{track_id} entered {zone} at {entry_time} and {exit_phrase} at {exit_time} "
@@ -63,8 +66,7 @@ BEHAVIOR_CANDIDATE_ANIMAL = (
 )
 RISK_CANDIDATE = (
     "Review priority {priority} under {policy_id}: a {phrase} candidate was detected with peak confidence "
-    "{confidence}. Automated check: {verdict}. Priority reflects configured site rules only and does "
-    "not indicate intent."
+    "{confidence}. Automated check: {verdict}."
 )
 SUMMARY_CANDIDATE = (
     "{title}. A possible {phrase} was detected from {start_time} to {end_time} ({duration} s){placement}. The configured "
