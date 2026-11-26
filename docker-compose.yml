@@ -10,7 +10,7 @@ services:
     environment:
       POSTGRES_DB: mmss
       POSTGRES_USER: mmss
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mmss}
+      POSTGRES_PASSWORD: password_here
     volumes:
       - mmss-db:/var/lib/postgresql/data
     healthcheck:
@@ -30,7 +30,7 @@ services:
         required: false
     environment:
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql+psycopg://mmss:${POSTGRES_PASSWORD:-mmss}@db:5432/mmss
+      DATABASE_URL: postgresql+psycopg://mmss:password_here@db:5432/mmss
       DATA_DIR: /data
       MODELS_DIR: /models
       FACE_MODEL_PATH: /models/yunet.onnx
@@ -58,7 +58,7 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://mmss:${POSTGRES_PASSWORD:-mmss}@db:5432/mmss
+      DATABASE_URL: postgresql+psycopg://mmss:mmss_password_123.@db:5432/mmss
       DATA_DIR: /data
       MODELS_DIR: /models
       FACE_MODEL_PATH: /models/yunet.onnx
