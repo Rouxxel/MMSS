@@ -37,6 +37,20 @@ A parallel **model track** (`ml/`) starts on Nov 12: dataset audit, label mappin
 | G1 Core demo | Nov 23 | Does the zone demo (upload, blurred frames, person tracking, incident, agents, report, review) run 10 times in a row? | Stop all expansion work. Fix the core. |
 | G2 Expansion go/no-go | Nov 29 | Which specialist classes have measured metrics? Is the VLM path stable? Is live stable on the simulator? | Disable classes without metrics. Skip live on a real camera. |
 | G3 Feature freeze | Nov 30 | n/a | Bug fixes and delivery only. |
+
+### 2.1 G2 decision record (formal, 2026-11-24)
+
+G2 was never formally decided on schedule (Nov 29 target). Recording the decision now, made with the facts as they stand, not retroactively changing the gate date:
+
+| G2 question | Answer | Basis |
+| --- | --- | --- |
+| Which specialist classes have measured metrics? | **None.** Only the `general` COCO detector (person, animal, vehicle) is available and measured. The `weapons`, `hazards` and `signs` adapters report "weights not installed" in `/api/detectors` (task B5.12 blocked on the model track, which has no GPU access and no licensed datasets yet - `ml/` is scaffolded only, M.1 and M.10 done, M.2 to M.9 and M.11 open). | `BACKEND_REMAINING_WORK.md` section 3 and 6. |
+| Is the VLM path stable? | **Working but lightly tested.** The second-opinion detector (deterministic, no model) is stable and used in both the candidate and zone-incident verification paths. The VLM (`nvidia/Nemotron-3.5-Super-VL` on Nebius) passed a direct smoke test against a redacted synthetic crop, correctly returning `inconclusive` rather than guessing, and the grounding validator, retry and template-fallback paths are unit tested with `StubVisionClient`, including invalid JSON, prohibited terms, identity terms and timeouts. It has not been run against a real specialist-class candidate end to end, because no specialist adapter has weights yet. | `TECH_STACK.md` section 3.7; `BACKEND_REMAINING_WORK.md` section 2. |
+| Is live stable on the simulator? | **Yes, on the simulator only.** The RTSP simulator path works end to end (sources, reader, live run, pre-roll evidence, retention, access gate). A real camera was not tested (task B7.13, needs a team-owned or authorized camera). Measured live throughput in Docker was about 0.5 processed frames per second against a 5 fps sampling target, with the simulator encoder sharing the CPU with the pipeline; a real camera should do better but this was not measured. | `BACKEND_REMAINING_WORK.md` section 4 and "Parts of done items not done". |
+
+**Decision: the "if no" action from the gate table applies.** Weapons, hazards and signs classes stay disabled in `config/detector_bank.json` until B5.12 gives them measured metrics - they are not shown as available to an operator. Live mode ships with the simulator as the demonstrated path; a real-camera demo (B7.13) is optional and does not block delivery. This does not block Phase 6 (verification and alerts) or Phase 7 (live sources) work already done, because both were built and tested against the `general` detector's candidates where applicable and the simulator; it blocks only the specialist detection classes themselves from being presented as working.
+
+No camera search, scan, or connection to a camera the operator does not already own or control was attempted to gather data for this decision or for B7.13 - that is prohibited (PROH-9, `.kiro/steering/ai-safety.md`) regardless of whether a camera is reachable from the internet. B7.13 and B8.2's labeled footage stay open pending the team's own recordings and authorized cameras, not a search for other cameras.
 | G4 Recording | Dec 2 | Demo reliability checklist passes | Record the core demo only. |
 
 ## 3. Dependencies

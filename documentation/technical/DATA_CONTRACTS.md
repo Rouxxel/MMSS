@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Contract schema version | `1.0` |
-| Last updated | 2026-11-07 |
+| Last updated | 2026-11-24 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md) |
 
 These contracts are the shared language between the pipeline, the orchestrator, the agents, the API, and the frontend. The Pydantic models in `backend/src/models/` are the source of truth. This document describes them. If the two disagree, fix whichever is wrong and update both in the same change.
@@ -71,6 +71,8 @@ Event type ordering for ties at the same timestamp (used when assigning `sequenc
   "camera_id": "SIM-CAM-01",
   "location": "Warehouse equipment area",
   "simulated_start_time": null,
+  "source_type": "file",
+  "source_id": null,
   "status": "ready",
   "latest_run_id": "run_01JC8Z9...",
   "created_at": "2026-11-10T10:00:00Z",
@@ -119,7 +121,8 @@ Event type ordering for ties at the same timestamp (used when assigning `sequenc
   "polygon": [[0.52, 0.41], [0.88, 0.40], [0.93, 0.95], [0.49, 0.97]],
   "rules": {
     "alert_on_entry": false,
-    "dwell_threshold_seconds": 30.0
+    "dwell_threshold_seconds": 30.0,
+    "groups": ["person"]
   }
 }
 ```
@@ -129,6 +132,9 @@ Event type ordering for ties at the same timestamp (used when assigning `sequenc
 | `name` | 1 to 80 characters |
 | `polygon` | 3 to 32 points; each coordinate in `[0.0, 1.0]`; valid simple polygon (not self-intersecting); area greater than 0.0005 |
 | `rules.dwell_threshold_seconds` | null (off) or between 1 and 3600 |
+| `rules.groups` | 1 or more `ObjectGroup` values the zone applies to. Default `["person"]`. |
+
+A session holds at most 8 zones (`PUT` of the zone list).
 
 ### 3.4 Analysis run
 
@@ -139,29 +145,39 @@ A run is one execution of the pipeline on a session's video. It stores a frozen 
   "schema_version": "1.0",
   "run_id": "run_01JC8Z9...",
   "session_id": "ses_01JC8Z...",
+  "mode": "file",
   "status": "processing",
   "config": {
     "sampling_fps": 5.0,
     "confidence_threshold": 0.4,
-    "object_classes": ["person"],
+    "thresholds": { "firearm_candidate": 0.55, "bladed_candidate": 0.6, "blunt_candidate": 0.6 },
     "entry_confirm_frames": 2,
     "exit_confirm_frames": 2,
     "track_lost_timeout_seconds": 2.0,
-    "zones": [ { "zone_id": "zon_...", "name": "...", "polygon": [[0.52, 0.41]], "rules": { "alert_on_entry": false, "dwell_threshold_seconds": 30.0 } } ],
-    "detector_model": "rfdetr-nano",
-    "detector_weights_sha256": "9f2c...",
+    "confirm_k": 3,
+    "confirm_m": 5,
+    "clear_after_seconds": 3.0,
+    "zones": [ { "zone_id": "zon_...", "name": "...", "polygon": [[0.52, 0.41]], "rules": { "alert_on_entry": false, "dwell_threshold_seconds": 30.0, "groups": ["person"] } } ],
+    "detector_bank": [ { "name": "general", "model": "rfdetr-nano", "groups": ["person", "animal", "vehicle"], "every_n_frames": 1, "weights_sha256": "9f2c..." } ],
     "tracker": "bytetrack",
     "pipeline_version": "0.1.0",
+    "redaction": { "face_model": "yunet", "plate_mode": "fallback", "padding": 0.25, "hold_frames": 3 },
+    "verification": { "crop_redetect": true, "vlm_enabled": false, "vlm_model": null },
+    "alerts": { "min_priority": "medium", "webhook_enabled": false },
     "llm_enabled": true,
-    "llm_model": "example-model"
+    "llm_model": "example-model",
+    "policy_version": "policy-v2"
   },
   "progress": {
     "frames_total": 376,
     "frames_processed": 140,
     "frames_failed": 0,
-    "percent": 37.2
+    "percent": 37.2,
+    "elapsed_seconds": 41.5,
+    "dropped_frames": 0
   },
   "counts": { "detections": 512, "events": 6, "incidents": 1 },
+  "redaction_stats": { "frames_redacted": 140, "frames_dropped": 0, "faces_blurred": 3, "plates_blurred": 0 },
   "error": null,
   "started_at": "2026-11-10T10:02:00Z",
   "finished_at": null
@@ -178,10 +194,14 @@ A run is one execution of the pipeline on a session's video. It stores a frozen 
   "run_id": "run_01JC8Z9...",
   "frame_number": 120,
   "video_timestamp_seconds": 4.0,
+  "object_group": "person",
   "class_name": "person",
   "confidence": 0.94,
   "bounding_box": { "x1": 120, "y1": 80, "x2": 260, "y2": 420 },
-  "track_id": 17
+  "track_id": 17,
+  "source_detector": "general",
+  "attached_to": null,
+  "overlaps_track_id": null
 }
 ```
 
@@ -193,7 +213,8 @@ A run is one execution of the pipeline on a session's video. It stores a frozen 
 {
   "run_id": "run_01JC8Z9...",
   "track_id": 17,
-  "object_type": "person",
+  "object_group": "person",
+  "class_name": "person",
   "first_seen_seconds": 12.0,
   "last_seen_seconds": 62.4,
   "observed_frames": 248,
@@ -236,6 +257,7 @@ A run is one execution of the pipeline on a session's video. It stores a frozen 
 | `zone_entry` | none |
 | `zone_dwell_threshold_exceeded` | `threshold_seconds`, `dwell_seconds`, `entry_event_id` |
 | `zone_exit` | `reason` (`ZoneExitReason`), `dwell_seconds`, `entry_event_id` |
+| `candidate_detected`, `candidate_cleared` | See section 5.2 |
 
 `confidence` is the detector confidence of the track's box at the event frame. For `zone_exit` with reason `track_lost` or `video_end`, it is the last observed confidence.
 
@@ -281,7 +303,7 @@ A run is one execution of the pipeline on a session's video. It stores a frozen 
 ```
 
 - `title` is generated from a fixed template per rule, never by an LLM.
-- `review_priority` is null until the Safety and Risk Assessment Agent completes.
+- `review_priority` is set from policy `policy-v2` when the incident opens, with `priority_provisional = true`. The Safety and Risk Assessment Agent replaces it and sets `priority_provisional = false` when it completes. If that agent fails, the provisional value stays.
 - `summary` is null until the Incident Investigator completes. `summary_provenance` is `llm` or `template_fallback`.
 
 ### 3.9 Agent finding (agent output contract)
@@ -359,6 +381,7 @@ Rules:
     { "run_id": "run_...", "frame_number": 1470, "video_timestamp_seconds": 49.0, "caption": "Threshold exceeded" },
     { "run_id": "run_...", "frame_number": 1860, "video_timestamp_seconds": 62.0, "caption": "Zone exit" }
   ],
+  "verification": null,
   "agent_findings": [ { "agent_name": "vision_analysis", "finding_id": "fnd_..." } ],
   "uncertainties": ["..."],
   "limitations": "This report describes observable events detected by automated models in prerecorded video. It does not establish identity, authorization, or intent. A human reviewer must verify the evidence before taking any action.",
@@ -369,6 +392,7 @@ Rules:
 - `timeline` descriptions are generated from fixed templates per event type. They are never LLM text.
 - `limitations` is a fixed string.
 - `human_review` is filled at read time from `reviews`.
+- `verification` holds the incident's verification record (section 5.5), or null when none exists.
 
 ### 3.11 Review
 
@@ -421,7 +445,7 @@ These hold for every run. They are the basis for the property-based tests in [TE
 | INV-4 | At most one `zone_dwell_threshold_exceeded` per stay. It lies strictly between that stay's entry and exit in `sequence`, and `dwell_seconds >= threshold_seconds`. |
 | INV-5 | If a stay's duration (exit time minus entry time) is less than the threshold, that stay has no dwell event. |
 | INV-6 | All zone events for a track lie between its `track_started` and `track_ended`. |
-| INV-7 | At most one incident per `(run_id, rule_id, zone_id, track_id, entry_event_id)`. |
+| INV-7 | At most one incident per `(run_id, rule_id, subject_key, start_event_id)`, enforced by a unique constraint. `subject_key` is `zone_id:track_id` for zone rules and the candidate key for candidate rules. |
 | INV-8 | Every `event_id` in an incident, finding, or report belongs to the same run as the incident. |
 | INV-9 | Every evidence frame reference points to a sampled frame of the same run that exists on disk. |
 | INV-10 | Every timestamp that appears in a report also appears on an event or evidence frame of that incident. |
@@ -438,7 +462,7 @@ Live sources, specialist detection, verification, and alerts add the following. 
 | --- | --- |
 | Session | `source_type` (`SessionSourceType`, default `file`), `source_id` (nullable, set for `live`) |
 | AnalysisRun | `mode` (`RunMode`) |
-| AnalysisRun.config | `detector_bank`: list of `{ name, model, groups, every_n_frames, thresholds }`; `confirm_k`, `confirm_m`, `clear_after_seconds`; `redaction`: `{ face_model, plate_mode ("model" or "fallback"), padding, hold_frames }`; `verification`: `{ crop_redetect, vlm_enabled, vlm_model }`; `alerts`: `{ min_priority, webhook_enabled }`; `policy_version` (`"policy-v2"`) |
+| AnalysisRun.config | `detector_bank`: list of `{ name, model, groups, every_n_frames, weights_sha256 }`; `thresholds`: per-group confidence thresholds (`{ group: value }`); `confirm_k`, `confirm_m`, `clear_after_seconds`; `redaction`: `{ face_model, plate_mode ("model" or "fallback"), padding, hold_frames }`; `verification`: `{ crop_redetect, vlm_enabled, vlm_model }`; `alerts`: `{ min_priority, webhook_enabled }`; `policy_version` (`"policy-v2"`) |
 | AnalysisRun.progress | For `live` runs `frames_total` and `percent` are null. Added: `elapsed_seconds`, `dropped_frames` |
 | AnalysisRun.redaction_stats | Counts only: `frames_redacted`, `frames_dropped`, `faces_blurred`, `plates_blurred`. No coordinates. |
 
@@ -477,8 +501,10 @@ Event changes:
 
 | Event type | Attributes |
 | --- | --- |
-| `candidate_detected` | `detector`, `confirmations` (k reached), `window` (m), `peak_confidence`, `attached_to` (optional), `overlaps_track_id` (optional) |
-| `candidate_cleared` | `reason`: `absent` or `run_ended`, `duration_seconds` |
+| `candidate_detected` | `detector`, `confirmations` (k reached), `window` (m), `peak_confidence`, `attached_to` (optional), `overlaps_track_id` (optional), `subject_key` |
+| `candidate_cleared` | `reason`: `absent` or `run_ended`, `duration_seconds`, `peak_confidence`, `subject_key` |
+
+`subject_key` is the candidate key (`group:track_id` for moving groups, `group:class:cell` for static ones). The incident rules use it as the incident's `subject_key`.
 
 ### 5.3 Incident
 
@@ -527,10 +553,11 @@ Event changes:
 }
 ```
 
-- `method = crop_redetect` has no description fields (they are null) and `generation.method = deterministic`.
-- `verdict = unavailable` is stored when the check was skipped, timed out, or failed validation, with `generation.fallback_reason` set.
+- `method = crop_redetect` (no model answer) has `confidence` null, `alternative_explanations` empty, a fixed-template `object_description` ("Second-opinion check of the ...: <verdict phrase>."), one fixed `visible_evidence` line ("Second detector: <verdict phrase> (n of m crops)."), and `generation.method = deterministic`.
+- `verdict = unavailable` is stored when the check could not run (no detector, no frame), timed out, or failed validation, with `generation.fallback_reason` set.
+- Zone incidents (`restricted_entry`, `prolonged_presence`) get one `crop_redetect` record taken on the entry frame. It is display only: no VLM call is made for them and the verdict is never an input to policy-v2. Candidate incidents get the full check (second opinion, optional VLM), and their verdict can move the priority between tiers.
 - Text fields are validated: schema with `extra="forbid"`, 1 to 600 characters, no prohibited or identity terms. Descriptions describe the object, not people.
-- ID prefix: `ver`. The stored crop paths are internal and never returned.
+- ID prefix: `ver`. Crops are never stored: verification works on in-memory crops of redacted frames.
 
 ### 5.6 Alert
 
@@ -548,6 +575,7 @@ Event changes:
   ],
   "acknowledged_by": null,
   "acknowledged_at": null,
+  "acknowledged_note": null,
   "created_at": "2026-11-20T09:01:13Z",
   "updated_at": "2026-11-20T09:01:13Z"
 }
@@ -568,5 +596,5 @@ Event changes:
 | INV-16 | Alert messages and incident titles come from fixed templates. |
 | INV-17 | Every image sent to a vision-language model is a redacted crop. |
 | INV-18 | `review_priority` is the output of policy `policy-v2` over structured inputs. No model text sets it. |
-| INV-19 | A verification verdict never lowers a priority below `low` and never changes an incident status. |
+| INV-19 | A verification verdict never lowers a priority below `low` and never changes an incident status. For zone incidents it does not change the priority at all. |
 | INV-20 | Source responses never contain the stream URL with credentials. |

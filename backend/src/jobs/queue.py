@@ -21,10 +21,12 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
-from src.resources.db.models import AnalysisRunRecord, JobRecord
+from src.orchestration.run_state import finalize_run_if_done
+from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord
 from src.utils.ids import new_id
 
 STALE_AFTER_SECONDS = 60
+INCIDENT_JOB_TYPES = ("verify_incident", "investigate_incident")
 HEARTBEAT_SECONDS = 5
 
 
@@ -97,18 +99,34 @@ def request_cancel_for_run(db: DbSession, run_id: str) -> int:
 
 
 def sweep_stale(db: DbSession, now: Optional[datetime] = None) -> list[str]:
-    """Fail running jobs whose heartbeat is older than 60 s. Their runs are marked failed (never retried)."""
+    """
+    Fail running jobs whose heartbeat is older than 60 s (never retried).
+
+    A run job takes its run down with it. An incident job never fails the run: a stale
+    `investigate_incident` leaves its incident `analysis_incomplete` (the run is then
+    finalized if nothing else is outstanding). A stale `verify_incident` changes nothing
+    else: the incident keeps its provisional priority and investigation continues.
+    """
     cutoff = (now or _now()) - timedelta(seconds=STALE_AFTER_SECONDS)
     stale = db.execute(
         select(JobRecord).where(JobRecord.status == "running", JobRecord.heartbeat_at < cutoff)
     ).scalars().all()
     ids = []
+    finalize = set()
     for job in stale:
         job.status, job.error = "failed", "worker heartbeat lost"
-        if job.run_id:
+        if job.type in INCIDENT_JOB_TYPES:
+            incident = db.get(IncidentRecord, job.incident_id) if job.incident_id else None
+            if (job.type == "investigate_incident" and incident is not None
+                    and incident.status in {"pending_analysis", "analyzing"}):
+                incident.status = "analysis_incomplete"
+                finalize.add(incident.run_id)
+        elif job.run_id:
             run = db.get(AnalysisRunRecord, job.run_id)
             if run is not None and run.status in {"queued", "processing", "investigating"}:
                 run.status, run.error, run.finished_at = "failed", "worker heartbeat lost", _now()
         ids.append(job.job_id)
     db.commit()
+    for run_id in finalize:
+        finalize_run_if_done(db, run_id)
     return ids

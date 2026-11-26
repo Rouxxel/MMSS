@@ -47,7 +47,7 @@ flowchart TD
 | 2 | Detection | detector bank (section 3) | every sampled frame, or on a schedule | redacted frame. Exception: the `general` adapter reads the raw frame in memory once, because the redactor needs its vehicle boxes. Its output is numbers only. |
 | 3 | Tracking and confirmation | ByteTrack, k-of-m rule | every sampled frame | boxes only |
 | 4 | Association and rules | plain Python | every sampled frame | boxes only |
-| 5 | Second-opinion detector | larger detector on a full-resolution crop | only for a new candidate | redacted crop |
+| 5 | Second-opinion detector | larger detector on a full-resolution crop | for a new candidate; for a zone incident once, on the entry frame (display only, never feeds priority) | redacted crop |
 | 6 | Vision-language verification | multimodal model, optional | only for a new candidate, rate limited | redacted crop |
 | 7 | Assessment and report | text LLM, optional | once per incident | no pixels |
 | 8 | Alert | templates and dispatcher | on incident open and on verification result | no pixels |
@@ -139,7 +139,7 @@ Both associations are spatial facts computed from boxes. Neither is a judgment.
 
 ## 7. Escalation: verification
 
-Verification runs as a separate fast-path job (`verify_incident`) when a candidate incident opens, so alerts do not wait for the video to end.
+Verification runs as a separate fast-path job (`verify_incident`) when an incident opens, so alerts do not wait for the video to end. Candidate incidents get stages A and B below. Zone incidents (`restricted_entry`, `prolonged_presence`) get stage A only, on the entry frame of the tracked person, as a display-only sanity check: stage B never runs for them and their verdict never reaches the priority policy (section 7.3).
 
 ### 7.1 Stage A: second-opinion detector (local, optional)
 
@@ -174,6 +174,8 @@ Rules:
 - The verdict is stored as a `Verification` record with provenance `AI interpretation`.
 
 ### 7.3 What verification can and cannot do
+
+- For a zone incident the verdict is stored and shown only. P-1 to P-3 in section 8.1 decide from the rule and the measured time, whatever the verdict is. A failed check stores `unavailable`.
 
 - It can move a candidate between the tiers of the policy table below.
 - It cannot dismiss an incident, lower it below `low`, or create one by itself.

@@ -24,6 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from src.agents import behavior, investigator, risk, vision
+from src.agents.candidates import CANDIDATE_RULES
 from src.investigation.report import build_report
 from src.llm.client import LLMClient
 from src.models.common import FrameRef
@@ -93,7 +94,9 @@ def investigate_incident(db: DbSession, incident_id: str, llm: Optional[LLMClien
     db.refresh(incident)
     verification = db.execute(select(VerificationRecord).where(VerificationRecord.incident_id == incident_id)
                               .order_by(VerificationRecord.created_at.desc())).scalars().first()
-    verdict = verification.verdict if verification is not None else "unavailable"
+    #Only a candidate's verdict feeds the priority. A zone incident's check is display-only (policy unchanged).
+    verdict = (verification.verdict if verification is not None and incident.rule_id in CANDIDATE_RULES
+               else "unavailable")
 
     data = builders.load_incident_data(db, incident_id)
     complete = True

@@ -55,7 +55,7 @@ def run(context: RiskContext, llm: Optional[LLMClient] = None) -> AgentFinding:
         priority, policy_id = priority_for(
             rule.rule_id, measured=rule.measured_seconds, threshold=rule.threshold_seconds,
             detector_confidence=rule.peak_confidence or 0.0, label_class=rule.class_name,
-            verdict=context.verdict,
+            verdict=context.verdict if is_candidate(context.rules) else "unavailable",  #Zone rules ignore verdicts
         )
         insufficient = []
         if context.evidence_quality in ("limited", "poor"):

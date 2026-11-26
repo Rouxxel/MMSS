@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.jobs import queue
-from src.resources.db.models import AnalysisRunRecord, JobRecord, SessionRecord
+from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord, SessionRecord
 from src.utils.ids import new_id
 
 
@@ -120,3 +120,46 @@ def test_stale_sweep_fails_job_and_run(clean_jobs):
         assert failed == [job_id]
         assert db.get(AnalysisRunRecord, run_id).status == "failed"
         assert db.get(JobRecord, job_id).error == "worker heartbeat lost"
+
+
+def _stale_incident_job(engine, job_type, run_status="investigating"):
+    """A running incident job with an incident in `analyzing`; returns (job_id, incident_id, run_id)."""
+    with DbSession(engine) as db:
+        session = SessionRecord(session_id=new_id("ses"), name="s", camera_id="C1", location="")
+        db.add(session)
+        db.flush()
+        run = AnalysisRunRecord(run_id=new_id("run"), session_id=session.session_id, config={}, status=run_status)
+        db.add(run)
+        db.flush()
+        incident = IncidentRecord(
+            incident_id=new_id("inc"), run_id=run.run_id, session_id=session.session_id, camera_id="C1", title="t",
+            rule_id="prolonged_presence", subject_key="z:1", start_event_id=new_id("evt"), rules_triggered=[],
+            start_seconds=1.0, status="analyzing", event_ids=[], uncertainties=[], evidence_frames=[])
+        db.add(incident)
+        db.flush()
+        job = queue.enqueue(db, job_type, run_id=run.run_id, incident_id=incident.incident_id)
+        db.commit()
+        ids = (job.job_id, incident.incident_id, run.run_id)
+    with DbSession(engine) as db:
+        queue.claim(db, [job_type])
+    return ids
+
+
+def test_stale_investigation_leaves_incident_analysis_incomplete(clean_jobs):
+    job_id, incident_id, run_id = _stale_incident_job(clean_jobs, "investigate_incident")
+    with DbSession(clean_jobs) as db:
+        assert queue.sweep_stale(db, now=datetime.now(timezone.utc) + timedelta(seconds=120)) == [job_id]
+    with DbSession(clean_jobs) as db:
+        assert db.get(IncidentRecord, incident_id).status == "analysis_incomplete"
+        assert db.get(JobRecord, job_id).error == "worker heartbeat lost"
+        assert db.get(AnalysisRunRecord, run_id).status == "completed_with_errors"  #The run is not failed
+
+
+def test_stale_verification_does_not_fail_run_or_incident(clean_jobs):
+    job_id, incident_id, run_id = _stale_incident_job(clean_jobs, "verify_incident", run_status="processing")
+    with DbSession(clean_jobs) as db:
+        assert queue.sweep_stale(db, now=datetime.now(timezone.utc) + timedelta(seconds=120)) == [job_id]
+    with DbSession(clean_jobs) as db:
+        assert db.get(JobRecord, job_id).status == "failed"
+        assert db.get(IncidentRecord, incident_id).status == "analyzing"
+        assert db.get(AnalysisRunRecord, run_id).status == "processing"

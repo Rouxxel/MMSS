@@ -218,7 +218,7 @@ The orchestrator copies `review_priority` onto the incident.
 **Candidate incidents:** evidence frames are the first confirming frame, the peak-confidence frame, the last frame, and (live runs) the first pre-roll frame, all redacted. The fixed uncertainties gain: "Automated detection of this object class is unreliable at this distance. The video does not establish what the object is."
 ### 4.5 Visual Verification Agent
 
-**Purpose:** double-check a detector's candidate with a second opinion and describe the object neutrally. Runs in the fast path (`verify_incident`) when an incident for a candidate rule opens.
+**Purpose:** double-check a detector's candidate with a second opinion and describe the object neutrally. Runs in the fast path (`verify_incident`) when an incident opens. Candidate rules get the full check below. Zone incidents (`restricted_entry`, `prolonged_presence`) get the deterministic core only, as a display-only sanity check (see "Zone incidents" at the end of this section).
 
 **Context:** the candidate (group, class, confidence, confirmation count, detector), up to three redacted crop references, and the rule. Crops are loaded by the `VisionClient` wrapper from storage by ID. They are never put into a text-agent context.
 
@@ -253,6 +253,12 @@ The orchestrator copies `review_priority` onto the incident.
 
 **Provenance in the UI:** detector agreement is Observed. VLM text is AI interpretation.
 
+**Zone incidents (display only, policy unchanged):** when a `restricted_entry` or `prolonged_presence` incident opens, the same deterministic core runs once on the entry frame: crop the tracked box from the redacted full-resolution frame with 50% padding, run the second-opinion detector, and check that the tracked class (normally `person`) is present. The result is stored as one `Verification` (`method = crop_redetect`, `generation.method = deterministic`) with the entry frame as evidence, and is shown in the incident view and report as an automated check (Observed). It is a sanity check on the detection, not a decision point:
+
+- No VLM call is ever made for a zone incident. The VLM stays reserved for candidate classes.
+- The verdict is never an input to `priority_for(...)`. P-1, P-2 and P-3 decide the priority from the rule and the measured time only, whatever the verdict is. The orchestrator passes `unavailable` to the Risk agent for zone rules, and the alert text keeps its no-check form.
+- A failed or impossible check (no detector, no frame, an error) is stored as `unavailable` with a `fallback_reason`. The incident does not become `analysis_incomplete` because of it, and no Visual Verification finding is created for it.
+
 ## 5. Orchestrator
 
 The orchestrator is deterministic Python in `backend/src/orchestration/`.
@@ -276,7 +282,7 @@ The orchestrator is deterministic Python in `backend/src/orchestration/`.
 
 | Path | Trigger | Steps |
 | --- | --- | --- |
-| Fast (`verify_incident`) | Incident opens | Visual Verification (candidate rules only), provisional priority from policy-v2, create or update the alert from a fixed template, optional webhook |
+| Fast (`verify_incident`) | Incident opens | Visual Verification (candidate rules: full check with optional VLM and a finding; zone rules: deterministic second-opinion check only, one stored `Verification`, display only and never fed to policy), provisional priority from policy-v2 (candidate verdicts only), create or update the alert from a fixed template, optional webhook |
 | Full (`investigate_incident`) | Sequence closes | Vision Analysis, Behavior Analysis, Safety and Risk Assessment, Incident Investigator. Reuses the stored verification. Final priority replaces the provisional one. |
 
 The alert dispatcher is deterministic code, not an agent. It never calls a model.
@@ -287,7 +293,7 @@ The alert dispatcher is deterministic code, not an agent. It never calls a model
 | --- | --- | --- |
 | Vision | Behavior, Risk, Investigator still run; Vision output treated as `evidence_quality = unknown` | `analysis_incomplete` |
 | Behavior | Risk runs using rule data only; Investigator runs | `analysis_incomplete` |
-| Risk | Priority stays null; Investigator runs and the report says "priority unavailable" | `analysis_incomplete` |
+| Risk | The provisional priority set when the incident opened stays, still flagged `priority_provisional = true`; Investigator runs and the report states that the priority was not confirmed | `analysis_incomplete` |
 | Investigator | No report. Incident shows events and findings. | `analysis_incomplete` |
 
 An incident in `analysis_incomplete` can still be reviewed.

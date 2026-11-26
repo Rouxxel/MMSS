@@ -21,6 +21,21 @@ os.chdir(BACKEND_DIR)
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="mmss-data-"))
 
+# The suite must not depend on the developer's backend/.env. A locally configured access
+# token, LLM/VLM, or webhook changes test behavior (the access gate rejects unauthenticated
+# TestClient requests, for example), so every integration test looks like it is failing for
+# unrelated reasons. Force the model- and gate-affecting flags off here, before settings are
+# imported anywhere, so real credentials in .env never reach the test process. Tests marked
+# `llm` that need the real model turn it back on explicitly; the default run (`-m "not slow
+# and not llm"`) excludes them, so this default-off value is correct for every test that runs
+# by default.
+os.environ["LLM_ENABLED"] = "false"
+os.environ["VLM_ENABLED"] = "false"
+os.environ["LIVE_ENABLED"] = "false"
+os.environ["MMSS_ACCESS_TOKEN"] = ""
+os.environ["MMSS_SECRET_KEY"] = ""
+os.environ["ALERT_WEBHOOK_URL"] = ""
+
 #Third-party imports
 import pytest
 from alembic import command

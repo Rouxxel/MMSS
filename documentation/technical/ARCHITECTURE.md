@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document version | 0.2 (draft) |
-| Last updated | 2026-11-07 |
+| Last updated | 2026-11-24 |
 | Related | [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md), [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md), [LIVE_SOURCES.md](LIVE_SOURCES.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md) |
 
 ---
@@ -13,7 +13,7 @@
 1. **Privacy before storage.** Every frame is redacted (faces and plates blurred) before it can be stored, served, or sent. Only `RedactedFrame` values can be stored, served, or sent. The in-memory `general` detector reads the raw frame once and outputs boxes only.
 2. **Separate ingestion from analysis.** Everything downstream of the `VideoSource` interface works on frames with timestamps. Files and live cameras are two implementations of the same interface.
 3. **Deterministic core, probabilistic edge.** Detection runs trained models, but everything after the boxes (tracking, confirmation, zone checks, events, incident rules, priority, alerts, timelines) is deterministic code. Language models only describe, verify, or explain, and their output is validated before use.
-4. **Cheap first, expensive last.** Local detectors run on every sampled frame. Second-opinion detectors and vision-language models run only for new candidates. Text models run once per incident. See [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md).
+4. **Cheap first, expensive last.** Local detectors run on every sampled frame. Second-opinion detectors run for new candidates, and once per zone incident as a display-only check. Vision-language models run only for new candidates. Text models run once per incident. See [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md).
 5. **Contracts at every boundary.** Components exchange Pydantic models. Agents receive and return typed objects, never free-form strings.
 6. **Long work runs outside the API.** Video analysis, live runs, verification, and agent workflows run in the worker. The API only reads and writes the database and files.
 7. **Least context for agents.** Each agent receives only the events, rules, and quality notes it needs.
@@ -51,7 +51,7 @@ Rules for what crosses the boundary:
 | `worker` | Claims jobs. Runs the file pipeline, live runs, verification, and the agent workflow. Writes detections, events, incidents, verifications, alerts, findings, reports, and evidence images. | `db`, data volume, cameras, models |
 | `db` | Persistent state and the job queue. | |
 | Data volume | Original uploaded videos, redacted frames, evidence, crops, reports. | |
-| Dev only: `rtsp-sim` | Local RTSP server looping a test clip, for testing live mode without a camera. | `worker` |
+| Dev only: `rtsp-sim`, `rtsp-sim-feed` (compose profile `rtsp-sim`) | Local RTSP server, and an ffmpeg container that loops a test clip into it, for testing live mode without a camera. | `worker` |
 
 ## 4. Backend components
 
@@ -60,7 +60,9 @@ The backend extends the existing template. Layout is a hybrid: the template's `s
 ```text
 backend/
   main.py  worker.py  requirements.txt  requirements-dev.txt  alembic.ini
-  scripts/                 export_openapi.py, benchmark_detector.py, download_weights.py
+  scripts/                 export_openapi.py, benchmark_detector.py, benchmark_redaction.py, download_weights.py,
+                           evaluate_llm.py, scan_stored_frames.py
+  config/                  detector_bank.json
   src/
     api_endpoints/root_endpoint.py
     api_endpoints/routers/<resource>_router.py      sessions, video, zones, runs, detections, events,
@@ -71,28 +73,34 @@ backend/
     resources/db/           SQLAlchemy models, Alembic migrations
     resources/storage/      file layout, path safety, deletion, retention sweep
     services/               business logic called by routers
-    video/                  VideoSource protocol, FileVideoSource, SyntheticVideoSource, sampler
-    sources/                RtspVideoSource, reader thread, health, secrets (encryption), FakeLiveSource
+    video/                  VideoSource protocol, FileVideoSource, SyntheticVideoSource, sampling step,
+                            probe, live capture (LatestFrameReader, LiveSource, FakeCapture, FileLoopCapture)
+    sources/                secrets.py: camera URL encryption and masking (live capture is in video/live.py,
+                            source health is derived in services/sources_service.py and services/live_service.py)
+    auth/                   access token gate and signed cookie
+    pipeline/               run_analysis.py: the per-run pipeline loop used by analyze_run and live_run
     redaction/              RedactedFrame type, Redactor, face and plate detectors, pixelation
-    detection/              Detector protocol, detector bank, schedules, RF-DETR adapters, FakeDetector
-    tracking/               Tracker protocol, ByteTrack adapter, per-group trackers, PassthroughTracker
-    perception/             temporal confirmation, association (hazard to host, weapon overlap)   pure
+    perception/             Detector and Tracker protocols, detector bank, RF-DETR adapters, FakeDetector,
+                            ByteTrack adapter, PassthroughTracker, temporal confirmation, association
+                            (hazard to host, weapon overlap). confirmation.py and association.py are pure.
     zones/                  polygon validation, transforms, anchor point, point-in-polygon        pure
-    events/                 zone state machine, track lifecycle, candidate events, emitter        pure
+    events/                 engine.py: zone state machine, track lifecycle, candidate events, emitter  pure
     incidents/              rule evaluation, policy-v2 priority, dedup, closure                   pure
-    verification/           Verifier protocol, crop re-detect, VisionClient (VLM), StubVisionClient
-    alerts/                 dispatcher, templates, webhook sender                                  templates pure
-    jobs/                   job table access: enqueue, claim, heartbeat, complete, fail
-    orchestration/          incident workflows, context builders, output validation
-    agents/                 Vision, Verification, Behavior, Risk, Investigator; templates; prompts
-    llm/                    LLMClient protocol, OpenAI-compatible client, stub, grounding validator
-    investigation/          timeline builder, evidence selection, report builder, Markdown renderer
-    utils/                  template utilities + problem_details.py, ids.py, route_config.py
-  tests/                    unit/ property/ integration/ scenarios/ fixtures/
+    verification/           crop re-detect, VisionClient (VLM), StubVisionClient, answer validation
+    alerts/                 templates.py: fixed alert text                                         pure
+                            (the dispatcher and webhook sender are in services/alerts_service.py)
+    jobs/                   job table access: enqueue, claim, heartbeat, finish, cancel, stale sweep
+    orchestration/          incident workflows, context builders, run finalization
+    agents/                 Vision, Behavior, Risk, Investigator; templates; prompts. The Visual Verification
+                            agent is verification/service.py.
+    llm/                    LLMClient protocol, OpenAI-compatible client, StubClient, grounding validator
+    investigation/          timeline builder, evidence selection, report builder, Markdown renderer, run comparison
+    utils/                  template utilities + problem_details.py, ids.py, route_config.py, limiter.py, log_context.py
+  tests/                    unit/ property/ integration/ fixtures/
 ml/                         datasets manifest, training scripts, evaluation, model cards (no weights)
 ```
 
-Dependency rule: `api` and `worker` depend on everything below them. `events`, `zones`, `incidents`, `perception`, `alerts` templates, and `investigation` are pure Python with no I/O so they can be property-tested. They never import `llm/`, `verification/` clients, or network libraries. `agents` depend on `llm` only through the `LLMClient` protocol. Image-handling modules accept `RedactedFrame` only (section 6).
+Dependency rule: `api` and `worker` depend on everything below them. `events`, `zones`, `incidents`, `perception` (confirmation and association only, not the detector adapters), `alerts` templates, and `investigation` are pure Python with no I/O so they can be property-tested. They never import `llm/`, `verification/` clients, or network libraries. `agents` depend on `llm` only through the `LLMClient` protocol. Image-handling modules accept `RedactedFrame` only (section 6).
 
 ## 5. Perception pipeline
 
@@ -130,7 +138,7 @@ flowchart TD
 | Video source | File path or camera URL | Iterator of `(frame_number, timestamp_seconds, image)` | `FileVideoSource` and `RtspVideoSource` implement the same protocol. |
 | Sampler | Source frames, `sampling_fps` | Every `round(source_fps / sampling_fps)`-th frame (file), or the latest frame at each tick (live) | Step is at least 1. Frame 0 is always sampled in file mode. |
 | Redactor | Raw frame | `RedactedFrame` | Blurs faces and plates. Failure drops the frame. |
-| Frame store | `RedactedFrame` | JPEG at `runs/{run_id}/frames/{frame_number}.jpg` | Max width 1280, quality 80. Not written in live mode except for evidence. |
+| Frame store | `RedactedFrame` | JPEG at `runs/{run_id}/frames/{frame_number}.jpg` | Max width 1280, quality 80. In live mode a frame is written only while an incident is open, plus the in-memory pre-roll when it opens. |
 | Detector bank | Downscaled `RedactedFrame` (the `general` adapter reads the raw frame in memory) | Detections: group, class, confidence, box in source pixels | Adapters run on their schedules. Boxes are scaled back to source resolution. |
 | Trackers | Detections per frame and group | Detections with `track_id` | One tracker instance per moving group. Frame rate parameter = `sampling_fps`. |
 | Confirmation | Tracked detections | Confirmed candidates | k of m frames. See DETECTION_PIPELINE section 5. |
@@ -184,7 +192,7 @@ Definitions:
 | `hazard_label` | `candidate_detected` for group `hazard_label` | `candidate_cleared`, or the run ends |
 | `animal_presence` | `candidate_detected` for group `animal` (inside a zone if the zone lists `animal`) | `candidate_cleared`, or the run ends |
 
-- **Deduplication key:** `(run_id, rule_id, subject_key, start_event_id)` where `subject_key` is the zone ID for zone rules, and `object_group + track_id` for candidate rules. A unique database constraint enforces it.
+- **Deduplication key:** `(run_id, rule_id, subject_key, start_event_id)` where `subject_key` is `zone_id:track_id` for zone rules, and the candidate key (`group:track_id` for moving groups, `group:class:cell` for static ones, see section 5.2) for candidate rules. A unique database constraint enforces it.
 - If both zone rules apply to the same stay, one incident is created and both rules are listed as triggered. It is upgraded from `restricted_entry` to `prolonged_presence` when the dwell event arrives.
 - When an incident opens, a `verify_incident` job runs (fast path) and an alert is created if the provisional priority is medium or higher.
 - When the sequence closes, the incident moves to `pending_analysis` and an `investigate_incident` job is enqueued.
@@ -267,17 +275,17 @@ sequenceDiagram
     participant M as VisionClient (VLM, optional)
     participant P as Policy (policy-v2)
     participant A as Alert dispatcher
-    O->>X: redacted crops of the candidate
+    O->>X: redacted crops of the candidate (zone rules: one crop of the entry frame)
     X-->>O: verdict (confirmed / not_confirmed / inconclusive)
-    O->>M: same crops, if VLM_ENABLED and rate limit allows
+    O->>M: same crops, if VLM_ENABLED and rate limit allows (candidate rules only)
     M-->>O: structured description and verdict, validated
-    O->>P: rule, verdict, confidence, confirmation count
+    O->>P: rule, verdict, confidence, confirmation count (zone rules: rule and measured time only)
     P-->>O: provisional review priority
     O->>A: create or update alert (fixed template)
     A-->>O: in-app alert, optional webhook result
 ```
 
-The fast path never waits for the incident to close. Alerts appear within seconds of a confirmed candidate. Zone rules (`prolonged_presence`, `restricted_entry`) skip verification and go straight to the alert step.
+The fast path never waits for the incident to close. Alerts appear within seconds of a confirmed candidate. Zone rules (`prolonged_presence`, `restricted_entry`) get a deterministic second-opinion check of the tracked person on the entry frame. It is stored as one `Verification` for display and traceability only: no VLM call is made, the verdict is not an input to policy-v2 (P-1 to P-3 decide from the rule and measured time), and a failed check is stored as `unavailable` without affecting the incident. They then go to the alert step, whose text is unchanged.
 
 ### 8.3 Incident status
 
@@ -296,7 +304,7 @@ stateDiagram-v2
     dismissed --> acknowledged
 ```
 
-Annotations do not change status. Incidents in `open` or `pending_analysis` can be viewed but not reviewed. An alert can be acknowledged before the incident closes; that records a human decision on the alert only.
+Annotations do not change status. Incidents in `open`, `pending_analysis` or `analyzing` can be viewed but not reviewed (the API answers `incident-not-reviewable`). An alert can be acknowledged before the incident closes; that records a human decision on the alert only.
 
 ## 9. Jobs and the worker
 
@@ -306,14 +314,14 @@ Annotations do not change status. Incidents in `open` or `pending_analysis` can 
 | --- | --- | --- | --- |
 | `analyze_run` | `POST /api/sessions/{id}/analyze` | 1 at a time | File pipeline for one run |
 | `live_run` | `POST /api/sessions/{id}/live/start` | `MAX_LIVE_SOURCES` (default 1) | Live pipeline until stopped |
-| `verify_incident` | Incident rules when an incident opens | Up to 2 in parallel | Verification, provisional priority, alert |
-| `investigate_incident` | Incident rules when a sequence closes | Up to 2 in parallel | Agent workflow for one incident |
+| `verify_incident` | Incident rules when an incident opens | 1 at a time per worker process | Verification, provisional priority, alert |
+| `investigate_incident` | Incident rules when a sequence closes | Up to 2 in parallel (two loop threads) | Agent workflow for one incident |
 
-The worker runs one loop per job type. Verification and agent work do not block frame processing.
+The worker runs one polling thread per job type (two for `investigate_incident`), plus a stale-job sweep thread and a retention thread. Verification and agent work do not block frame processing.
 
 ### 9.2 Job lifecycle
 
-- Claim: `UPDATE jobs SET status='running', locked_at=now(), attempts=attempts+1 WHERE id = (SELECT id FROM jobs WHERE status='queued' AND type=$1 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`.
+- Claim: in one transaction, `SELECT` the oldest `queued` job of the loop's type (`ORDER BY created_at, job_id LIMIT 1 FOR UPDATE SKIP LOCKED`), then set `status='running'`, `locked_at` and `heartbeat_at` to now, `attempts = attempts + 1`, and commit (`backend/src/jobs/queue.py`).
 - Heartbeat: the worker updates `heartbeat_at` every 5 seconds.
 - Cancellation: the API sets `cancel_requested = true`. The pipeline checks it every sampled frame. A live stop request uses the same flag.
 - Crash recovery: on start, and every 30 seconds, the worker marks `running` jobs with `heartbeat_at` older than 60 seconds as `failed`, and their runs or incidents as `failed` or `analysis_incomplete` with an error message. Runs are never retried automatically, because a partial run already wrote events. A failed live run leaves the source `offline` until the operator starts it again.
@@ -333,18 +341,20 @@ ${DATA_DIR}/
     video/original.mp4                      simulator mode only, as supplied by the user
     runs/{run_id}/
       frames/{frame_number}.jpg             redacted sampled frames (file mode)
-      evidence/{frame_number}_{track_id}.jpg  redacted, annotated evidence frames
-      crops/{verification_id}_{n}.jpg       redacted candidate crops
-      reports/{incident_id}.md              rendered Markdown report
+      evidence/{frame_number}_{track_id}.jpg  redacted, annotated evidence frames, written the first time one is requested
 ```
 
+Candidate crops are never stored: verification works on in-memory crops of redacted frames. The Markdown report is rendered from the stored report when it is requested (`GET /api/incidents/{id}/report?format=markdown`) and is not written to disk.
+
 - Paths are built only from server-generated IDs. User-supplied filenames are stored as metadata and never used in paths.
-- Live mode writes no continuous frames. Evidence and crops are written when an incident opens (including pre-roll).
+- Live mode writes no continuous frames. The redacted pre-roll frames are written when an incident opens, and further frames while an incident is open. The latest live frame is kept as one row per live run in `live_frames`.
 - Deleting a session deletes `sessions/{session_id}/` and cascades all rows.
 
 ### 10.2 Database tables
 
-`sessions`, `videos`, `sources`, `zones`, `analysis_runs`, `frames`, `detections`, `tracks`, `events`, `incidents`, `incident_events`, `verifications`, `alerts`, `agent_findings`, `reports`, `reviews`, `jobs`.
+`sessions`, `videos`, `sources`, `zones`, `analysis_runs`, `frames`, `detections`, `tracks`, `events`, `incidents`, `verifications`, `alerts`, `agent_findings`, `reports`, `reviews`, `jobs`, `live_frames`.
+
+An incident lists its events in the `incidents.event_ids` JSON column. There is no join table.
 
 All child tables reference their parent with `ON DELETE CASCADE`. Entity fields are defined in [DATA_CONTRACTS.md](DATA_CONTRACTS.md).
 
@@ -446,7 +456,8 @@ A second-opinion detector verdict is labeled Observed (it is a detector output).
 MMSS/
   .kiro/
     specs/mmss-backend/  specs/mmss-frontend/     requirements.md, design.md, tasks.md
-    steering/                                     product, architecture, coding-standards, ai-safety, event-contracts
+    steering/                                     product, architecture, coding-standards, ai-safety, event-contracts,
+                                                  fork-workflow, learnings
     skills/                                       on-demand how-to skills
     hooks/                                        *.json hook definitions
   backend/                                        see section 4
@@ -460,6 +471,7 @@ MMSS/
   scenarios/
     warehouse-demo.json       zone and rule presets
   documentation/              product/ technical/ quality/ plans/
+  contracts/openapi.json      generated OpenAPI contract
   docker-compose.yml
   LICENSE
   README.md

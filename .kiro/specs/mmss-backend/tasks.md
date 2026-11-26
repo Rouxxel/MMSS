@@ -50,8 +50,8 @@ Skills for each phase are listed in the plan. Read them before starting.
   - Real-footage scenarios, redaction report, 10 identical offline runs, logs, performance table, docs sync, final pins, safety review, no unblurred faces or plates anywhere
   - _Requirements: 11.7, 12.1 to 12.5_
 
-- [ ] 10. Phase 9: Stretch (only after G1 and G2), subtasks B9.1 to B9.3 (B9.2 and B9.3 done; B9.1 open)
-  - Model-requested verification tool, run comparison, multiple zones
+- [x] 10. Phase 9: Stretch (only after G1 and G2), subtasks B9.1 to B9.3 (all done; B9.1 resolved as option (b), see BACKEND_REMAINING_WORK.md section 5)
+  - Zone incident second-opinion check (not a model-requested tool), run comparison, multiple zones
 
 - [ ] 11. Model track (`ml/`), subtasks M.1 to M.11
   - Dataset audit and licenses, class mapping, GPU training for plates, weapons, fire and smoke, signs and hosts, model cards and hashes, redaction evaluation set, evaluation scripts, G2 decision per class

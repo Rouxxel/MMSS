@@ -90,7 +90,8 @@ def build_second_opinion() -> Optional[Detector]:
     for model in dict.fromkeys([settings.verify_model, "rfdetr-nano"]):
         path = Path(settings.models_dir) / WEIGHTS_FILE.get(model, "")
         if model in MODEL_CLASSES and path.is_file():
-            groups = sorted(COVERED_GROUPS - {ObjectGroup.PERSON, ObjectGroup.VEHICLE}, key=lambda g: g.value)
+            #Person stays in: the zone-incident check re-detects the tracked person. Vehicles are not judged.
+            groups = sorted(COVERED_GROUPS - {ObjectGroup.VEHICLE}, key=lambda g: g.value)
             return RFDetrCocoAdapter("verify", model, path, groups, every_n_frames=1)
     log_handler.warning("No weights for the second-opinion detector; crop re-detection is unavailable")
     return None

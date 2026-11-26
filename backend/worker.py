@@ -31,6 +31,7 @@ from src.jobs import queue
 from src.jobs.heartbeat import HeartbeatThread
 from src.llm.client import build_llm_client
 from src.orchestration.orchestrator import investigate_incident
+from src.orchestration.run_state import finalize_run_if_done
 from src.perception.bank import build_bank
 from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
@@ -244,6 +245,18 @@ def _fail_run(job: JobRecord) -> None:
             run.error = "The worker stopped with an error."
             run.finished_at = datetime.now(timezone.utc)
             db.commit()
+
+
+def _fail_incident(job: JobRecord) -> None:
+    """An investigation that raised leaves its incident analysis_incomplete (still reviewable)."""
+    if not job.incident_id:
+        return
+    with _session() as db:
+        incident = db.get(IncidentRecord, job.incident_id)
+        if incident is not None and incident.status in {"pending_analysis", "analyzing"}:
+            incident.status = "analysis_incomplete"
+            db.commit()
+            finalize_run_if_done(db, incident.run_id)
 
 
 def job_loop(job_type: str) -> None:
