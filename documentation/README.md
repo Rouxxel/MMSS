@@ -51,11 +51,11 @@ The runtime agents spec lives in [RUNTIME_AGENTS.md](technical/RUNTIME_AGENTS.md
 
 | Path | Contents |
 | --- | --- |
-| `.kiro/steering/` | `product.md`, `architecture.md`, `coding-standards.md`, `ai-safety.md` (always included); `event-contracts.md` (included when editing contracts) |
+| `.kiro/steering/` | `product.md`, `architecture.md`, `coding-standards.md`, `ai-safety.md`, `learnings.md` (always included); `event-contracts.md` (included when editing contracts) |
 | `.kiro/specs/mmss-backend/` | `requirements.md`, `design.md`, `tasks.md` for Plan A |
 | `.kiro/specs/mmss-frontend/` | `requirements.md`, `design.md`, `tasks.md` for Plan B |
 | `.kiro/hooks/` | `backend-tests.json`, `contract-sync.json`, `frontend-checks.json`, `safety-language-check.json`, `redaction-guard.json` (all run on file save) |
-| `.kiro/skills/` | 20 on-demand skills. Backend: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-specialist-detection`, `mmss-redaction-privacy`, `mmss-live-sources-alerts`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-live-alerts-ui`, `mmss-frontend-testing`. Shared: `mmss-safety-review`, `mmss-team-workflow`. |
+| `.kiro/skills/` | 20 on-demand skills. Backend: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-specialist-detection`, `mmss-redaction-privacy`, `mmss-live-sources-alerts`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose`. Frontend: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-live-alerts-ui`, `mmss-frontend-testing`. Cross-cutting: `mmss-safety-review`, `mmss-team-workflow` (single-owner branch, pull request, and CI workflow). |
 
 ## Decisions made while writing these documents
 

@@ -4,6 +4,8 @@ inclusion: always
 
 # MMSS learnings and gotchas
 
+New gotchas are appended to this file, one short bullet each, in the same pull request as the task that found them.
+
 A running log of non-obvious, reusable discoveries from building MMSS: environment quirks, library pitfalls, and bugs found while using a real LLM or VLM provider. Read this before debugging something that looks unfamiliar; it may already be explained here. Append a bullet here whenever you hit one of these during a task, so the next session (or the other person) does not lose the same time rediscovering it. Keep entries short: what happened, what to do instead. Full task history stays in the chat log and in `documentation/plans/`; this file is only for things worth remembering across sessions.
 
 ## Local environment
