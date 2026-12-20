@@ -1,5 +1,7 @@
 # Backend: what is left to do
 
+> **Historical document.** The Kiroween hackathon ended on 2026-12-04. Remaining work is tracked in the project task backlog (GitHub issues #1-#78) per [documentation/specs/PRD.md](../specs/PRD.md). This file is kept for history.
+
 Source: [IMPLEMENTATION_PLAN_BACKEND.md](IMPLEMENTATION_PLAN_BACKEND.md). Status after Phase 9 work (B9.2 and B9.3 done). Every unticked box in the plan is listed here, with what blocks it and who can unblock it.
 
 ## Summary
@@ -89,4 +91,4 @@ Owner is still undecided (PRD OQ-7: suggested frontend, until confirmed the back
 
 - The progress table still shows Phases 4, 5, 8 and 9 unticked. Each has open items above, so that is correct. Phase 4 has only B4.9 open.
 - Open question for the team: the warehouse demo clip (`sample-videos/README.md` lists it as not recorded) and the source and license of `people-walking.mp4`, which has no consent or license on record and must not appear in the demo until confirmed.
-  - `backend/.env` already has `LLM_ENABLED=true` and `VLM_ENABLED=true` against Nebius (`https://api.tokenfactory.nebius.com/v1`). Still open: confirm the exact live model IDs before running the evaluation. `LLM_MODEL` in `.env` currently reads `Qwen/Qwen3-30B-A3B-Instruct-2507` (the model `learnings.md` records as working cleanly), not a Nemotron model; `VLM_MODEL` reads `nvidia/Nemotron-3.5-Super-VL`. Per `learnings.md`, provider model IDs drift and must be re-listed from `GET {base_url}/models` with the real key right before trusting an ID - a stale or wrong Nemotron ID fails with `404 model_not_found`, not a validation error.
+  - `backend/.env` already has `LLM_ENABLED=true` and `VLM_ENABLED=true` against Nebius (`https://api.tokenfactory.nebius.com/v1`). The configured models match B4.9 in section 2: `LLM_MODEL` is `nvidia/nemotron-3-super-120b-a12b` and `VLM_MODEL` is `nvidia/Nemotron-3.5-Super-VL`. Per `learnings.md`, provider model IDs drift and must be re-listed from `GET {base_url}/models` with the real key right before trusting an ID - a stale or wrong Nemotron ID fails with `404 model_not_found`, not a validation error.

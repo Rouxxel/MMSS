@@ -87,7 +87,6 @@ The runtime agents spec lives in [RUNTIME_AGENTS.md](technical/RUNTIME_AGENTS.md
 - The blueprint proposes `docs/`; the repo already uses `documentation/`. These documents keep `documentation/`.
 - Hook files are listed as `*.kiro.hook`. The hooks were created as JSON files in `.kiro/hooks/` (see the `.kiro` folder table above).
 - `.kiro/agents/*.md` for custom development agents: confirm the format your Kiro version supports before relying on it in the write-up.
-- The root `README.md` still says "A system of sorts" and should be replaced with a project overview, setup steps, and limitations before submission.
 
 ## Open spec gaps
 
@@ -95,12 +94,12 @@ Small inconsistencies or untested assumptions. Each has an owner subtask. Resolv
 
 | ID | Gap | Subtask | Where described | Closed |
 | --- | --- | --- | --- | --- |
-| G-1 | Event `sequence` order versus events confirmed late with earlier timestamps. Proposed fix: hold-back buffer with a watermark. | B3.9 | ARCHITECTURE section 5.4, `mmss-zones-events` | [ ] |
-| G-2 | A dwell threshold crossed while the zone state is `ExitingPending`. | B3.8 | ARCHITECTURE section 5.2, `mmss-zones-events` | [ ] |
-| G-3 | Whether Next.js `rewrites()` truncate large request bodies. Test 100 MB+ uploads and Range seeking. May need CORS on the API. | F2.3 | `mmss-nextjs-app` | [ ] |
-| G-4 | Template `DOCKERFILE` health check path, missing migrations, and `0.0.0.0` default host. | B0.4, B0.5 | `mmss-docker-compose` | [ ] |
-| G-5 | `secure_file_io` has no streaming writer. | B1.3 | `mmss-fastapi` | [ ] |
-| G-6 | Detector family (RF-DETR with MIT, or Ultralytics YOLO with AGPL-3.0). | B5.0 | TECH_STACK section 6.5 | [ ] |
-| G-7 | No confirmed permissive pretrained models for plates, weapons, fire, smoke, or hazard labels. Training and dataset licenses are required. | M.2 to M.8 | DETECTION_PIPELINE section 3 | [ ] |
-| G-8 | Who owns the model track (`ml/`). | M.0 | PRD OQ-7 | [ ] |
-| G-9 | Real RTSP behavior depends on the OpenCV build and the camera. Verify FFmpeg option strings and reconnect behavior. | B7.4 | LIVE_SOURCES section 4 | [ ] |
+| G-1 | Event `sequence` order versus events confirmed late with earlier timestamps. Proposed fix: hold-back buffer with a watermark. | B3.9 | ARCHITECTURE section 5.4, `mmss-zones-events` | [x] Closed by B3.9 (event emitter with the hold-back watermark). |
+| G-2 | A dwell threshold crossed while the zone state is `ExitingPending`. | B3.8 | ARCHITECTURE section 5.2, `mmss-zones-events` | [x] Closed by B3.8 (zone state machine, failing test first). |
+| G-3 | Whether Next.js `rewrites()` truncate large request bodies. Test 100 MB+ uploads and Range seeking. May need CORS on the API. | M4-03 (GitHub #30) | `mmss-nextjs-app` | [ ] |
+| G-4 | Template `DOCKERFILE` health check path, missing migrations, and `0.0.0.0` default host. | B0.4, B0.5 | `mmss-docker-compose` | [x] Closed by B0.4 (health at `/api/health`, `HOST` defaults to `127.0.0.1`) and B0.5 (DOCKERFILE health check, `alembic upgrade head` before start). |
+| G-5 | `secure_file_io` has no streaming writer. | B1.3 | `mmss-fastapi` | [x] Closed by B1.3 (confined `stream_to_file` helper in `resources/storage`). |
+| G-6 | Detector family (RF-DETR with MIT, or Ultralytics YOLO with AGPL-3.0). | B5.0 | TECH_STACK section 6.5 | [x] Closed by B5.0 (decision OD-1: option A, RF-DETR; the repository stays MIT). |
+| G-7 | No confirmed permissive pretrained models for plates, weapons, fire, smoke, or hazard labels. Training and dataset licenses are required. | Milestone 8 (M8-01 to M8-07) | DETECTION_PIPELINE section 3 | [ ] |
+| G-8 | Who owns the model track (`ml/`). | Milestone 8 owner (the single maintainer) | PRD OQ-7 | [ ] |
+| G-9 | Real RTSP behavior depends on the OpenCV build and the camera. Verify FFmpeg option strings and reconnect behavior. | B7.4 done against the RTSP simulator; a real-camera check (B7.13, optional) is still open | LIVE_SOURCES section 4 | [ ] |
