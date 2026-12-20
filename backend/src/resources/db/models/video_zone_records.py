@@ -12,7 +12,7 @@ SQLAlchemy tables `videos` and `zones`. Both cascade from `sessions`.
 
 #Native imports
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 #Third-party imports
 from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Integer, String, func
@@ -45,6 +45,10 @@ class VideoRecord(Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    #Redacted transcode state: preparing | ready | failed (rows from before 0009 are ready)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="ready", server_default="ready")
+    #Fixed failure label, never exception text; null unless status is failed
+    preparation_error: Mapped[Optional[str]] = mapped_column(String(200))
 
 
 class ZoneRecord(Base):

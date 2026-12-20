@@ -23,6 +23,7 @@ def to_video(rec: VideoRecord) -> Video:
         content_type=rec.content_type, size_bytes=rec.size_bytes, duration_seconds=rec.duration_seconds,
         frame_count=rec.frame_count, fps=rec.fps, width=rec.width, height=rec.height, codec=rec.codec,
         timestamp_source=rec.timestamp_source, uploaded_at=rec.uploaded_at,
+        status=rec.status, preparation_error=rec.preparation_error,
     )
 
 
