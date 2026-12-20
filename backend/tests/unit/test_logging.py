@@ -21,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
+from src.resources.db.session import get_db
 from src.utils import log_context
 from src.utils.log_context import JsonFormatter, ScrubFilter, bind, ids_from_path, scrub
 
@@ -96,6 +97,17 @@ def test_api_requests_bind_ids_from_the_path(monkeypatch):
         seen.update(ids)
         return original(**ids)
 
+    class NoSession:
+        """Stand-in for the DB session: the lookup finds nothing, so no database is ever opened."""
+
+        def get(self, *_a, **_k):
+            return None
+
+        def close(self):
+            pass
+
     monkeypatch.setattr(log_context, "set_ids", spy)
-    TestClient(app).get(f"/api/sessions/{SID}")
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: NoSession())
+    response = TestClient(app).get(f"/api/sessions/{SID}")
+    assert response.status_code == 404  #Reached the route and its stubbed lookup, not a DB error
     assert seen == {"session_id": SID}
