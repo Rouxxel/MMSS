@@ -6,8 +6,8 @@
 
 An agentic video intelligence platform that turns video into structured events, explainable incidents, and evidence-backed reports for a human operator.
 
-[![License: MIT](https://img.shields.io/github/license/peresramirez/MMSS?style=for-the-badge&color=22c55e)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/peresramirez/MMSS?style=for-the-badge&color=3b82f6)](https://github.com/peresramirez/MMSS/commits)
+[![License: MIT](https://img.shields.io/github/license/Rouxxel/MMSS?style=for-the-badge&color=22c55e)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/Rouxxel/MMSS?style=for-the-badge&color=3b82f6)](https://github.com/Rouxxel/MMSS/commits)
 [![Hackathon](https://img.shields.io/badge/Kiroween-2026-f97316?style=for-the-badge)](documentation/BLUEPRINT.md)
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](backend)
@@ -66,7 +66,7 @@ MMSS processes video with local computer vision, converts detections into events
 | **PostgreSQL** | Sessions, runs, detections, events, incidents, findings, reviews, and the job queue |
 | **Pipeline** | Redaction, detection, tracking, event generation, rule evaluation |
 | **Agents** | Specialist analysis with grounded, validated narrative text |
-| **Frontend** | Operator dashboard, planned (Next.js + TypeScript); see the [frontend plan](documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md) |
+| **Frontend** | Operator dashboard, in progress (Next.js + TypeScript); see the [frontend plan](documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md) |
 
 ---
 
@@ -111,7 +111,7 @@ MMSS processes video with local computer vision, converts detections into events
 ### Run the stack
 
 ```bash
-git clone https://github.com/peresramirez/MMSS.git
+git clone https://github.com/Rouxxel/MMSS.git
 cd MMSS
 cp backend/.env.example backend/.env   # review values; never commit .env
 docker compose up --build db api worker
