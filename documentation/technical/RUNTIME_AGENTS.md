@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [ARCHITECTURE.md](documentation/technical/ARCHITECTURE.md) section 8, [DETECTION_PIPELINE.md](documentation/technical/DETECTION_PIPELINE.md), [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md) section 3.9, [SAFETY_AND_PRIVACY.md](documentation/quality/SAFETY_AND_PRIVACY.md) |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md) section 8, [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md) section 3.9, [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) |
 
 This document covers the agents that run **inside MMSS** at analysis time. Development-time Kiro agents (Architect, Vision Engineer, and so on) are a separate topic and are not described here.
 
@@ -17,7 +17,7 @@ Each agent has a **deterministic core** and an optional **model layer**. Two kin
 - A **text LLM** writes explanations from structured text. It never sees pixels.
 - A **vision-language model (VLM)** looks at redacted crops of a candidate and answers a structured question. It runs only for candidates, only when `VLM_ENABLED=true`.
 
-Neither model looks at every frame. Per-frame detection is done by local trained detectors before any agent runs (see [DETECTION_PIPELINE.md](documentation/technical/DETECTION_PIPELINE.md)).
+Neither model looks at every frame. Per-frame detection is done by local trained detectors before any agent runs (see [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md)).
 
 | Agent | Deterministic core (always runs) | Model layer (optional) |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ What a text-agent context never contains: images, bytes, raw video, other incide
 
 ### 2.3 Output
 
-An `AgentFinding` as defined in [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md), section 3.9, with agent-specific data in `output`.
+An `AgentFinding` as defined in [DATA_CONTRACTS.md](DATA_CONTRACTS.md), section 3.9, with agent-specific data in `output`.
 
 ## 3. LLM guardrails
 
@@ -82,7 +82,7 @@ Every LLM response passes these checks before it is accepted.
 | Track references | Every `#<number>` or "track <number>" in text is in `allowed_references.track_ids`. |
 | Time references | Every time-like token (`mm:ss`, `mm:ss.s`, `h:mm:ss`, `<n> s`, `<n> seconds`) matches an allowed display time or measured value, within 0.1 s. |
 | Frame references | Every frame number cited is in `allowed_references.frame_numbers`. |
-| Prohibited language | No prohibited term from [SAFETY_AND_PRIVACY.md](documentation/quality/SAFETY_AND_PRIVACY.md), section 4 (case-insensitive, word boundaries). |
+| Prohibited language | No prohibited term from [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md), section 4 (case-insensitive, word boundaries). |
 | Identity | No attempt to describe identity: names, faces, ethnicity, gender, age estimates, clothing-based identification. Checked with a keyword list; flagged outputs are rejected. |
 | Length | Each text field 1 to 600 characters. |
 
@@ -207,7 +207,7 @@ The orchestrator copies `review_priority` onto the incident.
   4. Highest-confidence frame of the track during the stay.
   5. Up to two frames at the start and end of the longest gap, if the Vision agent flagged one.
 - **Uncertainties:** union of all agents' uncertainties, deduplicated, plus the fixed authorization statement: "The video does not establish whether the person was authorized to be in the area."
-- **Report:** assembled per [DATA_CONTRACTS.md](documentation/technical/DATA_CONTRACTS.md), section 3.10, including the fixed `limitations` text.
+- **Report:** assembled per [DATA_CONTRACTS.md](DATA_CONTRACTS.md), section 3.10, including the fixed `limitations` text.
 
 **LLM layer:** writes the `summary` paragraph (2 to 4 sentences) from the timeline, rules, priority, and uncertainties.
 
@@ -302,7 +302,7 @@ An incident in `analysis_incomplete` can still be reviewed.
 
 - Every agent's deterministic core is unit tested with handcrafted contexts.
 - Templates are snapshot tested.
-- The grounding validator is property tested: for random outputs containing references outside `allowed_references`, it always rejects. See [TESTING_STRATEGY.md](documentation/quality/TESTING_STRATEGY.md).
+- The grounding validator is property tested: for random outputs containing references outside `allowed_references`, it always rejects. See [TESTING_STRATEGY.md](../quality/TESTING_STRATEGY.md).
 - The `StubClient` returns scripted responses, including deliberately invalid ones, to test retry and fallback paths.
 - A small manual evaluation set (10 incidents) is reviewed before the demo for tone and accuracy with the real model.
 - The Visual Verification Agent is tested with `StubVisionClient` returning scripted verdicts, including invalid JSON, prohibited terms, identity terms, timeouts, and disagreement with the detector.

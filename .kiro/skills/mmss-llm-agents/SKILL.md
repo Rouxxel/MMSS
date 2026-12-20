@@ -5,7 +5,7 @@ description: "How to build the MMSS runtime agents, orchestrator, LLM client, gr
 
 # Runtime agents and LLM layer
 
-Spec: the repo root `AGENTS.md`. Safety: `.kiro/steering/ai-safety.md`. Think of every agent as two layers:
+Spec: `documentation/technical/RUNTIME_AGENTS.md`. Safety: `.kiro/steering/ai-safety.md`. Think of every agent as two layers:
 
 1. A deterministic core that always runs and produces the facts, the priority, the timeline, and the template text.
 2. An optional LLM layer that only rewrites narrative text, and is checked before it is accepted.
@@ -138,7 +138,7 @@ Add a test where the stub LLM returns `"high"` in its text for a `medium` incide
 
 - Deterministic Python in `src/orchestration/`. One `investigate_incident(incident_id)` function.
 - Order: Vision, Behavior, Risk, Investigator. One database transaction per step so partial progress survives a crash.
-- Step failure rules: see `AGENTS.md` section 5.2. Vision failure means Behavior, Risk, Investigator still run and the incident ends `analysis_incomplete`. Risk failure means priority stays null and the report says "priority unavailable".
+- Step failure rules: see `RUNTIME_AGENTS.md` section 5.2. Vision failure means Behavior, Risk, Investigator still run and the incident ends `analysis_incomplete`. Risk failure means priority stays null and the report says "priority unavailable".
 - Skip the job if findings already exist for this incident and agent version.
 - On success set `awaiting_human_review`. Nothing sets `acknowledged` or `dismissed` except a human review.
 

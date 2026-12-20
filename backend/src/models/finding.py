@@ -49,7 +49,7 @@ class AgentFinding(MmssModel):
     uncertainties: list[ShortText] = Field(default_factory=list)
     evidence_frames: list[FrameRef] = Field(default_factory=list)
     recommended_next_step: Optional[RecommendedNextStep] = None
-    #Agent specific structured data, defined in AGENTS.md
+    #Agent specific structured data, defined in documentation/technical/RUNTIME_AGENTS.md
     output: dict[str, Any] = Field(default_factory=dict)
     generation: Generation
     error: Optional[str] = None

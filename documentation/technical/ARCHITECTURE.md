@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Last updated | 2026-11-24 |
-| Related | [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md), [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md), [LIVE_SOURCES.md](LIVE_SOURCES.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md) |
+| Related | [TECH_STACK.md](TECH_STACK.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [API.md](API.md), [RUNTIME_AGENTS.md](RUNTIME_AGENTS.md), [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md), [LIVE_SOURCES.md](LIVE_SOURCES.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md) |
 
 ---
 
@@ -235,7 +235,7 @@ raw frame (memory) -> Redactor.apply() -> RedactedFrame -> everything else
 
 ## 8. Agent workflow (orchestrator)
 
-The orchestrator is deterministic Python, not an LLM. Details of each agent are in [AGENTS.md](../../AGENTS.md).
+The orchestrator is deterministic Python, not an LLM. Details of each agent are in [RUNTIME_AGENTS.md](RUNTIME_AGENTS.md).
 
 ### 8.1 Full path: `investigate_incident` (when the sequence closes)
 

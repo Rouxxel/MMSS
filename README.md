@@ -17,7 +17,7 @@ An agentic video intelligence platform that turns video into structured events, 
 [![OpenCV](https://img.shields.io/badge/OpenCV-headless-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](documentation/technical/TECH_STACK.md)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
 [![Privacy](https://img.shields.io/badge/Privacy-faces%20%26%20plates%20blurred-ef4444?style=flat-square)](documentation/quality/PRIVACY_REDACTION.md)
-[![LLM](https://img.shields.io/badge/LLM-optional%20%C2%B7%20off%20by%20default-8b5cf6?style=flat-square)](AGENTS.md)
+[![LLM](https://img.shields.io/badge/LLM-optional%20%C2%B7%20off%20by%20default-8b5cf6?style=flat-square)](documentation/technical/RUNTIME_AGENTS.md)
 
 [Overview](#overview) ·
 [Architecture](#architecture) ·
@@ -97,7 +97,7 @@ MMSS processes video with local computer vision, converts detections into events
 | Incident Investigator | Timeline, evidence frames, report | LLM summary paragraph |
 
 > [!IMPORTANT]
-> No model can change a priority, timestamp, track ID, rule result, alert text, or evidence list. A model verdict is an input to a fixed policy table and can never create or dismiss an incident. All generated text passes a grounding validator, with template fallback on failure. Details in [AGENTS.md](AGENTS.md).
+> No model can change a priority, timestamp, track ID, rule result, alert text, or evidence list. A model verdict is an input to a fixed policy table and can never create or dismiss an incident. All generated text passes a grounding validator, with template fallback on failure. Details in [RUNTIME_AGENTS.md](documentation/technical/RUNTIME_AGENTS.md).
 
 ---
 
@@ -177,7 +177,6 @@ MMSS/
 ├── contracts/        Exported OpenAPI contract
 ├── scenarios/        Demo scenario definitions
 ├── documentation/    Product, technical, quality, and planning docs
-├── AGENTS.md         Runtime agents, orchestrator, LLM guardrails
 └── docker-compose.yml
 ```
 
@@ -190,7 +189,7 @@ MMSS/
 | Product | [PRD](documentation/product/PRD.md) · [Roadmap](documentation/product/ROADMAP.md) · [Demo scenarios](documentation/product/DEMO_SCENARIOS.md) |
 | Technical | [Architecture](documentation/technical/ARCHITECTURE.md) · [Tech stack](documentation/technical/TECH_STACK.md) · [Data contracts](documentation/technical/DATA_CONTRACTS.md) · [API](documentation/technical/API.md) · [Detection pipeline](documentation/technical/DETECTION_PIPELINE.md) · [Live sources](documentation/technical/LIVE_SOURCES.md) |
 | Quality | [Safety and privacy](documentation/quality/SAFETY_AND_PRIVACY.md) · [Redaction](documentation/quality/PRIVACY_REDACTION.md) · [Testing](documentation/quality/TESTING_STRATEGY.md) |
-| Agents | [AGENTS.md](AGENTS.md) |
+| Agents | [RUNTIME_AGENTS.md](documentation/technical/RUNTIME_AGENTS.md) |
 | Plans | [Backend](documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md) · [Frontend](documentation/plans/IMPLEMENTATION_PLAN_FRONTEND.md) |
 
 Full index: [documentation/README.md](documentation/README.md).

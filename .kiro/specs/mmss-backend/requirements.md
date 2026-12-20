@@ -110,7 +110,7 @@ Source of truth for scope: #[[file:documentation/product/PRD.md]]. Requirement I
 #### Acceptance criteria
 
 1. WHEN an `investigate_incident` job runs THE SYSTEM SHALL run Vision Analysis, Behavior Analysis, Safety and Risk Assessment, and Incident Investigator in that order. [FR-INC-4]
-2. THE SYSTEM SHALL compute review priority with policy `policy-v2` (P-1 to P-11; see AGENTS.md section 4.3) and never from LLM output. [FR-INC-5]
+2. THE SYSTEM SHALL compute review priority with policy `policy-v2` (P-1 to P-11; see RUNTIME_AGENTS.md section 4.3) and never from LLM output. [FR-INC-5]
 3. THE SYSTEM SHALL validate every agent output against its schema and against `allowed_references`. [FR-INC-6]
 4. IF LLM output fails validation twice, times out, or errors, THEN THE SYSTEM SHALL use template text and record `generation.method = template_fallback`. [FR-INC-6]
 5. IF any agent fails THEN THE SYSTEM SHALL store the partial findings and set status `analysis_incomplete`. [FR-INC-7]

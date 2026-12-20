@@ -10,7 +10,7 @@ documentation/
   plans/       who builds what, and when
 ```
 
-The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
+The runtime agents spec lives in [RUNTIME_AGENTS.md](technical/RUNTIME_AGENTS.md).
 
 ### product/
 
@@ -31,7 +31,7 @@ The runtime agents spec lives at the repo root in [AGENTS.md](../AGENTS.md).
 | [API.md](technical/API.md) | REST endpoints, errors, polling |
 | [DETECTION_PIPELINE.md](technical/DETECTION_PIPELINE.md) | How objects are detected: the cascade, detector bank, classes, verification, policy, alerts, training plan |
 | [LIVE_SOURCES.md](technical/LIVE_SOURCES.md) | Live cameras: authorization, credentials, ingestion, retention, access gate, testing without a camera |
-| [AGENTS.md](../AGENTS.md) (repo root) | Runtime agents, orchestrator, LLM guardrails, priority policy |
+| [RUNTIME_AGENTS.md](technical/RUNTIME_AGENTS.md) | Runtime agents, orchestrator, LLM guardrails, priority policy |
 
 ### quality/
 

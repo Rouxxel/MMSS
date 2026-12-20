@@ -14,7 +14,7 @@ Two people, one `main` branch, no pull requests. Strict file ownership replaces 
 | `backend/**`, `contracts/openapi.json`, `scenarios/`, `sample-videos/README.md` | Backend |
 | Root `docker-compose.yml`, `.gitignore`, `backend/.env.example` | Backend |
 | `.kiro/steering/*`, `.kiro/specs/mmss-backend/`, backend hooks, backend skills | Backend |
-| `documentation/technical/*`, `documentation/quality/TESTING_STRATEGY.md`, root `AGENTS.md` | Backend |
+| `documentation/technical/*`, `documentation/quality/TESTING_STRATEGY.md`, `documentation/technical/RUNTIME_AGENTS.md` | Backend |
 | `frontend/**` | Frontend |
 | `.kiro/specs/mmss-frontend/`, frontend hooks, frontend skills | Frontend |
 | Root `README.md`, `documentation/KIRO_WRITEUP.md`, `documentation/product/DEMO_SCENARIOS.md` | Frontend |

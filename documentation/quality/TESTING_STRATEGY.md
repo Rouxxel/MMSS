@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) section 4 (invariants), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md), [AGENTS.md](../../AGENTS.md) |
+| Related | [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md) section 4 (invariants), [DEMO_SCENARIOS.md](../product/DEMO_SCENARIOS.md), [RUNTIME_AGENTS.md](../technical/RUNTIME_AGENTS.md) |
 
 The simulator makes MMSS unusually testable: the same video and configuration can be replayed any number of times. Most logic downstream of the detector is pure Python, so it can be tested without a model or a video.
 

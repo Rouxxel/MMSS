@@ -78,7 +78,7 @@ Two people push directly to `main`. File ownership prevents clashes. Never edit 
 | `.kiro/steering/*` | Backend (partner proposes edits) |
 | `.kiro/specs/mmss-backend/`, backend hooks (`backend-tests`, `contract-sync`) | Backend |
 | `.kiro/skills/` backend skills: `mmss-fastapi`, `mmss-pydantic-contracts`, `mmss-database-jobs`, `mmss-video-pipeline`, `mmss-detection-tracking`, `mmss-zones-events`, `mmss-llm-agents`, `mmss-backend-testing`, `mmss-docker-compose` | Backend |
-| `documentation/technical/*.md`, `documentation/quality/TESTING_STRATEGY.md`, root `AGENTS.md` | Backend |
+| `documentation/technical/*.md`, `documentation/quality/TESTING_STRATEGY.md`, `documentation/technical/RUNTIME_AGENTS.md` | Backend |
 | `frontend/**` (including `frontend/Dockerfile`, `frontend/.gitignore`) | Frontend (partner) |
 | `.kiro/specs/mmss-frontend/`, frontend hooks (`frontend-checks`) | Frontend |
 | `.kiro/skills/` frontend skills: `mmss-nextjs-app`, `mmss-api-client`, `mmss-video-overlay`, `mmss-ui-design`, `mmss-frontend-testing` | Frontend |

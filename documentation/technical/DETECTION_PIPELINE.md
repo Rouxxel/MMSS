@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md), [LIVE_SOURCES.md](LIVE_SOURCES.md), [AGENTS.md](../../AGENTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_CONTRACTS.md](DATA_CONTRACTS.md), [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md), [LIVE_SOURCES.md](LIVE_SOURCES.md), [RUNTIME_AGENTS.md](RUNTIME_AGENTS.md), [SAFETY_AND_PRIVACY.md](../quality/SAFETY_AND_PRIVACY.md) |
 
 This document explains how MMSS finds objects in video, what runs on every frame, what runs only on suspicious frames, and where the language models fit. It replaces the earlier idea that a single detector feeds a single rule.
 

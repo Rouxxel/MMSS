@@ -9,7 +9,7 @@ Detailed references (not repeated here):
 - Architecture: #[[file:documentation/technical/ARCHITECTURE.md]]
 - API: #[[file:documentation/technical/API.md]]
 - Contracts and invariants: #[[file:documentation/technical/DATA_CONTRACTS.md]]
-- Agents and guardrails: #[[file:AGENTS.md]]
+- Agents and guardrails: #[[file:documentation/technical/RUNTIME_AGENTS.md]]
 - Tests: #[[file:documentation/quality/TESTING_STRATEGY.md]]
 - Plan: #[[file:documentation/plans/IMPLEMENTATION_PLAN_BACKEND.md]]
 

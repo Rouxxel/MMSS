@@ -140,7 +140,7 @@ Measured on the development laptop, CPU only, nothing else running. The crowd cl
 - One `LLMClient` interface with two implementations:
   - `OpenAICompatibleClient`: uses the `openai` SDK with `LLM_BASE_URL`, so it works with OpenAI, Azure OpenAI-compatible gateways, and local servers such as Ollama, vLLM, or LM Studio that expose the same API.
   - `StubClient`: returns canned, schema-valid responses for tests and offline demos.
-- Requests use structured output (`response_format` with a JSON schema) when the server supports it, and JSON mode otherwise. Every response is validated with Pydantic and the grounding validator ([AGENTS.md](../../AGENTS.md), section 3).
+- Requests use structured output (`response_format` with a JSON schema) when the server supports it, and JSON mode otherwise. Every response is validated with Pydantic and the grounding validator ([RUNTIME_AGENTS.md](RUNTIME_AGENTS.md), section 3).
 - Temperature 0. Timeout 20 seconds. One retry with the validation error included. Then template fallback.
 
 **Chosen models (PRD OQ-5), evaluated 2026-11-24.** Provider: Nebius AI Studio (`https://api.tokenfactory.nebius.com/v1`), OpenAI-compatible.

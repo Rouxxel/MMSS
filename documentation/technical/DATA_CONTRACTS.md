@@ -5,7 +5,7 @@
 | Document version | 0.2 (draft) |
 | Contract schema version | `1.0` |
 | Last updated | 2026-11-24 |
-| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [AGENTS.md](../../AGENTS.md) |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [API.md](API.md), [RUNTIME_AGENTS.md](RUNTIME_AGENTS.md) |
 
 These contracts are the shared language between the pipeline, the orchestrator, the agents, the API, and the frontend. The Pydantic models in `backend/src/models/` are the source of truth. This document describes them. If the two disagree, fix whichever is wrong and update both in the same change.
 
@@ -353,7 +353,7 @@ Rules:
 - `observations` restate pipeline facts. Each must cite at least one `event_id` from `input_event_ids`.
 - `interpretations` are agent reasoning. Each must cite `basis_event_ids` from `input_event_ids`.
 - `evidence_frames` must be frames referenced by the input events or the frame candidates passed to the agent.
-- `output` holds agent-specific structured data, defined in [AGENTS.md](../../AGENTS.md) (for example, the risk agent's `review_priority` and `policy_id`).
+- `output` holds agent-specific structured data, defined in [RUNTIME_AGENTS.md](RUNTIME_AGENTS.md) (for example, the risk agent's `review_priority` and `policy_id`).
 - A finding with `status = failed` has a non-null `error` and may have empty lists.
 
 ### 3.10 Incident report

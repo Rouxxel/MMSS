@@ -4,7 +4,7 @@
 | --- | --- |
 | Document version | 0.2 (draft) |
 | Last updated | 2026-11-07 |
-| Related | [PRD.md](../product/PRD.md), [AGENTS.md](../../AGENTS.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [PRIVACY_REDACTION.md](PRIVACY_REDACTION.md), [DETECTION_PIPELINE.md](../technical/DETECTION_PIPELINE.md), [LIVE_SOURCES.md](../technical/LIVE_SOURCES.md) |
+| Related | [PRD.md](../product/PRD.md), [RUNTIME_AGENTS.md](../technical/RUNTIME_AGENTS.md), [DATA_CONTRACTS.md](../technical/DATA_CONTRACTS.md), [PRIVACY_REDACTION.md](PRIVACY_REDACTION.md), [DETECTION_PIPELINE.md](../technical/DETECTION_PIPELINE.md), [LIVE_SOURCES.md](../technical/LIVE_SOURCES.md) |
 
 MMSS is a decision-support tool. It does not replace trained security personnel and does not make decisions about people. This document turns the safety principles into concrete, testable rules. The steering file `.kiro/steering/ai-safety.md` summarizes it.
 
