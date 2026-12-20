@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mmss_test
+          POSTGRES_USER: mmss
+          POSTGRES_PASSWORD: mmss
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mmss -d mmss_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      TEST_DATABASE_URL: postgresql+psycopg://mmss:mmss@localhost:5432/mmss_test
+      DATABASE_URL: postgresql+psycopg://mmss:mmss@localhost:5432/mmss_test
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        # rfdetr pulls in the GUI build of OpenCV; keep only the headless build, as the Dockerfile does.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip uninstall -y opencv-python
+          pip install --force-reinstall --no-deps opencv-python-headless==5.0.0.93
+
+      - name: Lint (pylint)
+        run: python -m pylint src --rcfile=.pylintrc --fail-under=9.9
+
+      - name: Test (pytest)
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -rs | tee pytest.log
+          # DB tests skip instead of failing when Postgres is unreachable; treat that as a failure.
+          if grep -q "test database not reachable" pytest.log; then
+            echo "::error::DB tests were skipped: test database not reachable"
+            exit 1
+          fi
