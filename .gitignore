@@ -223,3 +223,13 @@ __marimo__/
 sample-videos/*.mp4
 sample-videos/*.mov
 sample-videos/*.webm
+
+# Frontend (Next.js)
+#   The Python template entries above (lib/, lib64/) match at any depth and
+#   would swallow frontend/lib (shared TS modules). Keep it tracked.
+!frontend/lib/
+frontend/node_modules/
+frontend/.next/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.env.local
