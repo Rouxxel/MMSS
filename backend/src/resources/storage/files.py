@@ -61,8 +61,19 @@ def session_dir(session_id: str) -> Path:
 
 
 def video_path(session_id: str) -> Path:
-    """sessions/{session_id}/video/original.mp4"""
-    return _confined(session_dir(session_id) / "video" / "original.mp4")
+    """sessions/{session_id}/video/redacted.webm, the stored (redacted WebM/VP8) video."""
+    return _confined(session_dir(session_id) / "video" / "redacted.webm")
+
+
+def original_upload_path(session_id: str) -> Path:
+    """sessions/{session_id}/video/original.upload, the raw upload kept only until it is prepared."""
+    return _confined(session_dir(session_id) / "video" / "original.upload")
+
+
+def discard_upload(session_id: str) -> None:
+    """Delete the raw upload and the stored video path (preparation failed or went stale)."""
+    original_upload_path(session_id).unlink(missing_ok=True)
+    video_path(session_id).unlink(missing_ok=True)
 
 
 def delete_run_files(session_id: str, run_id: str) -> None:

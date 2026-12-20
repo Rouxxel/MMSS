@@ -9,8 +9,8 @@
 
 Runs one polling loop per job type in its own thread, plus a stale-job sweep.
 Start from backend/ (`python worker.py`), because the configuration loader uses a
-path relative to the working directory. `analyze_run` is implemented; the other
-job types are stubs until their phases.
+path relative to the working directory. `prepare_video` turns an upload into the
+redacted WebM that is stored, and always deletes the raw upload.
 """
 
 #Native imports
@@ -23,6 +23,7 @@ from typing import Callable, Optional
 
 #Third-party imports
 from dotenv import load_dotenv
+from sqlalchemy import select
 load_dotenv()
 
 #Other files imports
@@ -32,17 +33,20 @@ from src.jobs.heartbeat import HeartbeatThread
 from src.llm.client import build_llm_client
 from src.orchestration.orchestrator import investigate_incident
 from src.orchestration.run_state import finalize_run_if_done
-from src.perception.bank import build_bank
+from src.perception.bank import RAW_DETECTOR, build_bank
 from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
 from src.redaction.factory import build_redactor
 from src.models.run import RunConfig
 from src.pipeline.run_analysis import LiveHooks
-from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord, SessionRecord, SourceRecord
+from src.resources.db.models import (AnalysisRunRecord, IncidentRecord, JobRecord, SessionRecord, SourceRecord,
+                                     VideoRecord)
+from src.resources.storage import files
 from src.services import retention_service
 from src.services.live_service import LiveViewWriter
 from src.sources.secrets import decrypt_url
 from src.video.live import LatestFrameReader, LiveSource, capture_for
+from src.video.transcode import TranscodeError, TranscodeResult, redacted_transcode
 from src.resources.db.session import get_session_factory
 from src.utils import log_context
 from src.utils.custom_logger import log_handler
@@ -57,6 +61,15 @@ RUN_JOB_TYPES = ('analyze_run', 'live_run')
 RETENTION_SECONDS = 24 * 3600.0
 SWEEP_SECONDS = 30.0
 STOP = threading.Event()
+#During preparation the general detector runs once per this many seconds of video; the
+#frames in between reuse its last vehicle boxes for the plate fallback. On CPU, detection
+#on every frame took about 28x real time (M2-04 measurement), every 0.5 s 1.4-4x (host load).
+PREPARE_DETECTOR_INTERVAL_SECONDS = 0.5
+#Fixed preparation_error labels (never exception text)
+LABEL_REDACTION_UNAVAILABLE = "redaction_unavailable"
+LABEL_REDACTION_FAILED = "redaction_failed"
+LABEL_TRANSCODE_FAILED = "transcode_failed"
+LABEL_PREPARATION_FAILED = "preparation_failed"
 
 
 def _session():
@@ -177,6 +190,109 @@ def handle_live_run(job: JobRecord) -> str:
         reader.stop()
 
 
+class PreparationFailed(Exception):
+    """A prepare_video job failed. The message is the fixed label only."""
+
+    def __init__(self, label: str):
+        super().__init__(label)
+        self.label = label
+
+
+class StridedDetector:
+    """Runs the wrapped detector on every ``stride``-th frame and repeats its last result in between."""
+
+    def __init__(self, inner, stride: int):
+        self._inner = inner
+        self._stride = max(1, stride)
+        self._last: list = []
+        self.name = inner.name
+        self.available = getattr(inner, "available", True)
+
+    def detect(self, image_bgr, frame_number: int, min_confidence: float, person_boxes=None) -> list:
+        """Detect on stride frames (frame 0 always), otherwise return the previous detections."""
+        if frame_number % self._stride == 0:
+            self._last = self._inner.detect(image_bgr, frame_number, min_confidence, person_boxes)
+        return self._last
+
+
+@lru_cache(maxsize=1)
+def cached_prepare_redactor():
+    """The redactor used by prepare_video, built once (fails closed without the face model)."""
+    return build_redactor()
+
+
+def detector_stride(fps: float) -> int:
+    """Frames between two general-detector calls for a video of ``fps``."""
+    return max(1, round(fps * PREPARE_DETECTOR_INTERVAL_SECONDS))
+
+
+def prepare_general_detector(fps: float) -> Optional[StridedDetector]:
+    """The bank's general detector on a stride, or None when it is not available."""
+    general = next((a for a in cached_bank().adapters if a.name == RAW_DETECTOR and a.available), None)
+    return StridedDetector(general, detector_stride(fps)) if general is not None else None
+
+
+def _prepare(session_id: str) -> TranscodeResult:
+    """Redacted transcode of the raw upload onto the stored video path. Raises PreparationFailed."""
+    try:
+        redactor = cached_prepare_redactor()
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        raise PreparationFailed(LABEL_REDACTION_UNAVAILABLE) from exc
+    with _session() as db:
+        fps = db.execute(select(VideoRecord.fps).where(VideoRecord.session_id == session_id)).scalar_one()
+    detector = prepare_general_detector(fps)
+    try:
+        return redacted_transcode(files.original_upload_path(session_id), files.video_path(session_id),
+                                  redactor, detector)
+    except TranscodeError as exc:
+        raise PreparationFailed(LABEL_TRANSCODE_FAILED) from exc
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        raise PreparationFailed(LABEL_REDACTION_FAILED) from exc
+
+
+def _mark_video_ready(session_id: str, result: TranscodeResult) -> None:
+    """Describe the stored redacted file on the video record and mark it ready."""
+    size = files.video_path(session_id).stat().st_size
+    with _session() as db:
+        video = db.execute(select(VideoRecord).where(VideoRecord.session_id == session_id)).scalar_one()
+        video.status, video.preparation_error = "ready", None
+        video.content_type, video.codec, video.size_bytes = result.content_type, result.codec, size
+        db.commit()
+
+
+def _fail_video(session_id: str, label: str) -> None:
+    """Mark the video failed with a fixed label and delete the raw upload and any copy of it."""
+    try:
+        with _session() as db:
+            video = db.execute(select(VideoRecord).where(VideoRecord.session_id == session_id)).scalar_one_or_none()
+            if video is not None:
+                video.status, video.preparation_error = "failed", label
+                db.commit()
+    finally:
+        files.discard_upload(session_id)
+
+
+def handle_prepare_video(job: JobRecord) -> str:
+    """Build the redacted copy of an upload. The raw upload is deleted whatever happens."""
+    session_id = job.session_id
+    if not session_id:
+        raise PreparationFailed(LABEL_PREPARATION_FAILED)
+    try:
+        result = _prepare(session_id)
+        _mark_video_ready(session_id, result)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        label = exc.label if isinstance(exc, PreparationFailed) else LABEL_PREPARATION_FAILED
+        cause = exc.__cause__ if isinstance(exc, PreparationFailed) and exc.__cause__ else exc
+        log_handler.error(f"Video preparation failed label={label} error={type(cause).__name__}")
+        _fail_video(session_id, label)
+        raise PreparationFailed(label) from None
+    finally:
+        files.original_upload_path(session_id).unlink(missing_ok=True)
+    log_handler.info(f"Video prepared frames={result.frames_written} codec={result.codec} "
+                     f"faces={result.faces_redacted} plates={result.plates_redacted}")
+    return "succeeded"
+
+
 def sweep_retention() -> None:
     """Delete old live data once a day."""
     with _session() as db:
@@ -194,6 +310,7 @@ HANDLERS: dict[str, Callable[[JobRecord], str]] = {
     "verify_incident": handle_verify_incident,
     "investigate_incident": handle_investigate_incident,
     "live_run": handle_live_run,
+    "prepare_video": handle_prepare_video,
 }
 
 
@@ -222,6 +339,8 @@ def process_one(job_type: str) -> bool:
 def _session_id_of(job: JobRecord) -> Optional[str]:
     """The session a job belongs to, for log context only. Never raises."""
     try:
+        if job.session_id:
+            return job.session_id
         with _session() as db:
             if job.run_id:
                 run = db.get(AnalysisRunRecord, job.run_id)
