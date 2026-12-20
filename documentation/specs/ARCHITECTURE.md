@@ -30,7 +30,7 @@ MMSS/
       alerts/ sources/ auth/    alerts and webhook; live camera sources; access gate
       utils/                    logging, log context, IDs, limiter, problem details, secure file I/O
     tests/
-      unit/ property/ integration/   pytest + Hypothesis; fixtures/ holds contract examples and real-footage goldens
+      unit/ property/ integration/   pytest + Hypothesis; fixtures/ holds contract examples and stubs (`contract_stubs.py`) and real-footage goldens
   contracts/openapi.json        exported API contract (generated, do not hand-edit)
   scenarios/warehouse-demo.json demo scenario preset
   sample-videos/README.md       clip provenance (no videos committed)
@@ -43,7 +43,7 @@ MMSS/
 
 ## 2. Module Boundaries & Responsibilities
 - **API (`main.py`, `src/api_endpoints/routers/`):** HTTP only. Routers validate with `src/models` and call `src/services`. Never runs detection.
-- **Services (`src/services/`):** per-resource business logic and DB access; map ORM records to contract models (`mappers.py`). `contract_stubs.py` is referenced by nothing (B0 leftover).
+- **Services (`src/services/`):** per-resource business logic and DB access; map ORM records to contract models (`mappers.py`).
 - **Contracts (`src/models/`):** Pydantic v2 models with `extra="forbid"` and prefixed ULID IDs (`id_types.py`). Changes flow to `contracts/openapi.json` via `scripts/export_openapi.py`.
 - **Persistence (`src/resources/db/`, `src/resources/storage/`):** SQLAlchemy 2 ORM records and Alembic migrations; file storage under `DATA_DIR`. Only redacted pixels are stored, except uploaded originals in file mode.
 - **Worker (`worker.py`, `src/jobs/`, `src/pipeline/`):** claims jobs from the Postgres job table, heartbeats, stale-job sweep, and runs the video pipeline: sample, redact, detect, track, events, incidents.
