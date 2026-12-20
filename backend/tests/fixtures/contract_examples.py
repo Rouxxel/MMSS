@@ -23,7 +23,7 @@ from src.models.source import Source
 from src.models.system import Stats, SystemInfo
 from src.models.verification import Verification
 from src.models.zone import Zone
-from src.services import contract_stubs as s
+from tests.fixtures import contract_stubs as s
 
 EXAMPLES = {
     "Zone": s.zone(),

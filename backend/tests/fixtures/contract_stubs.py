@@ -7,10 +7,9 @@
 ### @date 2026
 #############################################################################
 
-Valid stub objects for every contract, based on the warehouse demo. The stub
-routers (sources, live, alerts, auth) return them until their phases, and tests use them to
-check the contracts. Real services replace them phase by phase. Tests reuse the same
-builders, so the stubs and the contracts cannot drift apart.
+Valid example objects for every contract, based on the warehouse demo. The
+contract tests build their examples from them, so the examples and the contracts
+cannot drift apart.
 """
 
 #Native imports
