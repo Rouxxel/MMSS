@@ -116,7 +116,9 @@ class Settings(BaseSettings):
     retention_days: int = 7
 
     # --- misc ---
-    cors_origins: str = "http://localhost:3000"
+    #Comma-separated browser origins allowed to call the API directly. Empty (default) adds no CORS
+    #middleware, because the Next.js proxy serves the API from the same origin as the frontend.
+    cors_origins: str = ""
     log_level: str = "INFO"
 
     @property
@@ -132,6 +134,11 @@ class Settings(BaseSettings):
             and self.mmss_access_token.get_secret_value()
             and self.mmss_secret_key.get_secret_value()
         )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """CORS_ORIGINS split on commas, trimmed, with empty entries dropped."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def webhook_configured(self) -> bool:

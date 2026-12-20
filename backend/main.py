@@ -19,6 +19,7 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 load_dotenv()
 
@@ -76,6 +77,26 @@ def _route_name_as_id(route: APIRoute) -> str:
     return route.name
 
 
+def add_cors(target: FastAPI, origins: list[str]) -> None:
+    """
+    Allow direct browser calls from ``origins`` (fallback to the Next.js proxy).
+
+    No middleware is added when ``origins`` is empty. Credentials are allowed for the
+    access-gate cookie, so a wildcard origin is never used. Range headers are allowed and
+    exposed so the browser can seek in served videos.
+    """
+    if not origins:
+        return
+    target.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Range", "Content-Type"],
+        expose_headers=["Content-Range", "Accept-Ranges"],
+    )
+
+
 app = FastAPI(
     lifespan=lifespan,
     title="MMSS API",
@@ -100,6 +121,7 @@ async def bind_log_ids(request, call_next):
 
 app.state.limiter = limiter
 register_exception_handlers(app)
+add_cors(app, get_settings().cors_origin_list)
 
 """ROUTERS-----------------------------------------------------------"""
 for _router in (
