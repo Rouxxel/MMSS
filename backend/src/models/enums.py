@@ -45,6 +45,12 @@ class RunStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class VideoStatus(StrEnum):
+    PREPARING = "preparing"
+    READY = "ready"
+    FAILED = "failed"
+
+
 class TimestampSource(StrEnum):
     CONTAINER = "container"
     COMPUTED = "computed"
@@ -160,6 +166,7 @@ class JobType(StrEnum):
     LIVE_RUN = "live_run"
     VERIFY_INCIDENT = "verify_incident"
     INVESTIGATE_INCIDENT = "investigate_incident"
+    PREPARE_VIDEO = "prepare_video"
 
 
 class JobStatus(StrEnum):
