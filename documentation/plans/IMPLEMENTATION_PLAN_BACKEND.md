@@ -1,5 +1,7 @@
 # MMSS Implementation Plan A: Backend
 
+> **Historical document.** The Kiroween hackathon ended on 2026-12-04. Remaining work is tracked in the project task backlog (GitHub issues #1-#78) per [documentation/specs/PRD.md](../specs/PRD.md). This file is kept for history.
+
 | Field | Value |
 | --- | --- |
 | Owner | Sebastian (backend) |

@@ -1,5 +1,7 @@
 # MMSS Development Roadmap
 
+> **Historical document.** The Kiroween hackathon ended on 2026-12-04. Remaining work is tracked in the project task backlog (GitHub issues #1-#78) per [documentation/specs/PRD.md](../specs/PRD.md). This file is kept for history.
+
 | Field | Value |
 | --- | --- |
 | Document version | 0.2 (draft) |
@@ -102,6 +104,8 @@ Cut in this order if behind:
 Never cut: upload, redaction, person detection and tracking, events, incident creation, agent findings, evidence frames, report, human review, deletion, the "Review recommended" wording rules, the rule that nothing acts on third parties.
 
 ## 6. Delivery checklist (Phase 8)
+
+> **Superseded.** This hackathon submission checklist is no longer tracked. Delivery work for the finished product is tracked in the project task backlog per [documentation/specs/PRD.md](../specs/PRD.md).
 
 - [ ] Feature freeze Nov 30.
 - [ ] Demo reliability checklist ([DEMO_SCENARIOS.md](DEMO_SCENARIOS.md) section 5 and 6.4).
