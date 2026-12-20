@@ -8,7 +8,7 @@
 #############################################################################
 
 SQLAlchemy tables `analysis_runs`, `jobs` and `frames`. Runs cascade from sessions;
-jobs and frames cascade from runs. Redaction counters are integers only: faces and
+jobs and frames cascade from runs, and session-scoped jobs (no run) cascade from sessions. Redaction counters are integers only: faces and
 plates are counted, never stored.
 """
 
@@ -70,6 +70,10 @@ class JobRecord(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
     run_id: Mapped[Optional[str]] = mapped_column(
         String(30), ForeignKey("analysis_runs.run_id", ondelete="CASCADE"), index=True
+    )
+    #Session-scoped work without a run (prepare_video)
+    session_id: Mapped[Optional[str]] = mapped_column(
+        String(30), ForeignKey("sessions.session_id", ondelete="CASCADE"), index=True
     )
     incident_id: Mapped[Optional[str]] = mapped_column(String(30))
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
