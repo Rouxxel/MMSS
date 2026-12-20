@@ -22,11 +22,14 @@ from sqlalchemy.orm import Session as DbSession
 
 #Other files imports
 from src.orchestration.run_state import finalize_run_if_done
-from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord
+from src.resources.db.models import AnalysisRunRecord, IncidentRecord, JobRecord, VideoRecord
+from src.resources.storage import files
 from src.utils.ids import new_id
 
 STALE_AFTER_SECONDS = 60
 INCIDENT_JOB_TYPES = ("verify_incident", "investigate_incident")
+PREPARE_VIDEO_JOB = "prepare_video"
+STALE_PREPARATION_LABEL = "stale"
 HEARTBEAT_SECONDS = 5
 
 
@@ -35,9 +38,10 @@ def _now() -> datetime:
 
 
 def enqueue(db: DbSession, job_type: str, run_id: Optional[str] = None,
-            incident_id: Optional[str] = None) -> JobRecord:
-    """Add a queued job. The caller commits."""
-    job = JobRecord(job_id=new_id("job"), type=job_type, status="queued", run_id=run_id, incident_id=incident_id)
+            incident_id: Optional[str] = None, session_id: Optional[str] = None) -> JobRecord:
+    """Add a queued job. The caller commits. ``session_id`` is for session-scoped jobs (prepare_video)."""
+    job = JobRecord(job_id=new_id("job"), type=job_type, status="queued", run_id=run_id, incident_id=incident_id,
+                    session_id=session_id)
     db.add(job)
     db.flush()
     return job
@@ -106,6 +110,8 @@ def sweep_stale(db: DbSession, now: Optional[datetime] = None) -> list[str]:
     `investigate_incident` leaves its incident `analysis_incomplete` (the run is then
     finalized if nothing else is outstanding). A stale `verify_incident` changes nothing
     else: the incident keeps its provisional priority and investigation continues.
+    A stale `prepare_video` marks its still-preparing video `failed` (label `stale`) and
+    deletes the raw upload, so an unredacted original never outlives its worker.
     """
     cutoff = (now or _now()) - timedelta(seconds=STALE_AFTER_SECONDS)
     stale = db.execute(
@@ -113,9 +119,13 @@ def sweep_stale(db: DbSession, now: Optional[datetime] = None) -> list[str]:
     ).scalars().all()
     ids = []
     finalize = set()
+    discard = []
     for job in stale:
         job.status, job.error = "failed", "worker heartbeat lost"
-        if job.type in INCIDENT_JOB_TYPES:
+        if job.type == PREPARE_VIDEO_JOB:
+            if job.session_id and _fail_preparing_video(db, job.session_id):
+                discard.append(job.session_id)
+        elif job.type in INCIDENT_JOB_TYPES:
             incident = db.get(IncidentRecord, job.incident_id) if job.incident_id else None
             if (job.type == "investigate_incident" and incident is not None
                     and incident.status in {"pending_analysis", "analyzing"}):
@@ -127,6 +137,17 @@ def sweep_stale(db: DbSession, now: Optional[datetime] = None) -> list[str]:
                 run.status, run.error, run.finished_at = "failed", "worker heartbeat lost", _now()
         ids.append(job.job_id)
     db.commit()
+    for session_id in discard:
+        files.discard_upload(session_id)
     for run_id in finalize:
         finalize_run_if_done(db, run_id)
     return ids
+
+
+def _fail_preparing_video(db: DbSession, session_id: str) -> bool:
+    """Mark the session's video failed if it is still preparing. True when it was."""
+    video = db.execute(select(VideoRecord).where(VideoRecord.session_id == session_id)).scalar_one_or_none()
+    if video is None or video.status != "preparing":
+        return False
+    video.status, video.preparation_error = "failed", STALE_PREPARATION_LABEL
+    return True
