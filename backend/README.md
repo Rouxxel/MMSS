@@ -50,10 +50,37 @@ The API is published on `http://127.0.0.1:8080` (docs at `/api/docs`). The first
 
 ### Locally (for backend work)
 
+One command sets everything up. It needs Python 3.12 and a running Docker (for the test database). From `backend/`:
+
+```bash
+./start.sh --setup-only        # macOS / Linux
+```
+
+```bat
+start.bat --setup-only         :: Windows (cmd or PowerShell)
+```
+
+Setup creates `venv`, installs `requirements-dev.txt` (CPU-only PyTorch; the first run downloads 1-2 GB), keeps only the headless OpenCV build, copies `.env.example` to `.env` if there is no `.env` yet (an existing `.env` is left alone), downloads the face model and the person detector into `models/`, starts the `db-test` Postgres on `127.0.0.1:55432` (`docker compose --profile test up -d db-test` from the repository root) and runs `alembic upgrade head`. Each step is skipped when it is already done: dependencies are reinstalled only when `requirements.txt` or `requirements-dev.txt` change (their hash is stored in `venv/.requirements.sha`), and weights that are already in `models/` are not downloaded again. A second run finishes in seconds. If Docker is not running, the script says so and exits with an error.
+
+`--setup-only` stops after setup, which is what you want for tests:
+
+```bash
+./start.sh --setup-only && venv/bin/python -m pytest -q        # macOS / Linux
+```
+
+```bat
+start.bat --setup-only && venv\Scripts\python -m pytest -q     :: Windows
+```
+
+Without the flag, the script runs the same setup and then asks what to start: the API (`python main.py`, on `http://127.0.0.1:8000`), the worker (`python worker.py`, in a second terminal), the tests, or the whole stack with Docker Compose.
+
+The manual steps, if you prefer them:
+
 ```bash
 cp .env.example .env                      # review the values
 python -m venv venv && source venv/bin/activate    # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
+pip uninstall -y opencv-python && pip install --force-reinstall --no-deps opencv-python-headless==5.0.0.93
 python scripts/download_weights.py --dest models                # face model
 python scripts/download_weights.py --dest models --detector     # person detector
 docker compose --profile test up -d db-test                     # Postgres on 127.0.0.1:55432 (repo root)
@@ -61,8 +88,6 @@ alembic upgrade head
 python main.py        # API on http://127.0.0.1:8000
 python worker.py      # in a second terminal
 ```
-
-`start.sh` and `start.bat` do these steps for you.
 
 ## Configuration
 
