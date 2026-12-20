@@ -46,7 +46,8 @@ These contracts are the shared language between the pipeline, the orchestrator, 
 | `InterpretationConfidence` | `low`, `medium`, `high` |
 | `ReviewAction` | `acknowledge`, `dismiss`, `annotate` |
 | `DismissReason` | `authorized_activity`, `detection_error`, `tracking_error`, `not_relevant`, `other` |
-| `JobType` | `analyze_run`, `live_run`, `verify_incident`, `investigate_incident` |
+| `JobType` | `analyze_run`, `live_run`, `verify_incident`, `investigate_incident`, `prepare_video` |
+| `VideoStatus` | `preparing`, `ready`, `failed` |
 | `JobStatus` | `queued`, `running`, `succeeded`, `failed`, `cancelled` |
 | `SessionSourceType` | `file`, `live` |
 | `RunMode` | `file`, `live` |
@@ -104,11 +105,20 @@ Event type ordering for ties at the same timestamp (used when assigning `sequenc
   "height": 1080,
   "codec": "h264",
   "timestamp_source": "container",
-  "uploaded_at": "2026-11-10T10:01:00Z"
+  "uploaded_at": "2026-11-10T10:01:00Z",
+  "status": "ready",
+  "preparation_error": null
 }
 ```
 
 `original_filename` is metadata only and is never used to build a path.
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `status` | `VideoStatus` | `preparing` while the redacted transcode that replaces the original upload is built (a `prepare_video` job), `ready` once it can be analyzed and streamed, `failed` if preparation failed. Defaults to `ready`. Additive in `1.x`. |
+| `preparation_error` | string or null | Fixed failure label, at most 200 characters, never exception text. Null unless `status` is `failed`. |
+
+A video that is not `ready` cannot be analyzed or streamed: those requests return problem type `video-not-ready` (409). The full problem type list is in [API.md](API.md) section 3.
 
 ### 3.3 Zone
 

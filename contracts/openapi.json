@@ -4151,6 +4151,18 @@
             "title": "Original Filename",
             "type": "string"
           },
+          "preparation_error": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preparation Error"
+          },
           "schema_version": {
             "const": "1.0",
             "default": "1.0",
@@ -4166,6 +4178,10 @@
             "minimum": 0.0,
             "title": "Size Bytes",
             "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/VideoStatus",
+            "default": "ready"
           },
           "timestamp_source": {
             "$ref": "#/components/schemas/TimestampSource"
@@ -4224,6 +4240,15 @@
         ],
         "title": "VideoSize",
         "type": "object"
+      },
+      "VideoStatus": {
+        "enum": [
+          "preparing",
+          "ready",
+          "failed"
+        ],
+        "title": "VideoStatus",
+        "type": "string"
       },
       "Zone": {
         "additionalProperties": false,
