@@ -457,7 +457,7 @@ MMSS/
   .kiro/
     specs/mmss-backend/  specs/mmss-frontend/     requirements.md, design.md, tasks.md
     steering/                                     product, architecture, coding-standards, ai-safety, event-contracts,
-                                                  fork-workflow, learnings
+                                                  learnings
     skills/                                       on-demand how-to skills
     hooks/                                        *.json hook definitions
   backend/                                        see section 4

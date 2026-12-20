@@ -278,13 +278,13 @@ The blueprint proposes a YOLO-family detector. The common way to use one is the 
 - Weights are not committed to the repository. The Docker build downloads them from a pinned URL and checks a SHA-256 hash.
 - Face detector weights (YuNet) are MIT licensed. Record the file hash.
 
-### 6.5 Open decision OD-1: detector family
+### 6.5 Decision OD-1: detector family (decided: option A)
 
-The team has two valid options. Both satisfy the hackathon's open-source license rule.
+Two options were considered. Both satisfied the hackathon's open-source license rule.
 
 | Option | Repository license | Effect |
 | --- | --- | --- |
-| A (current) | MIT | RF-DETR everywhere. More training work for weapons, fire, and signs. |
+| A (chosen in B5.0) | MIT | RF-DETR everywhere. More training work for weapons, fire, and signs. |
 | B | AGPL-3.0 | Ultralytics YOLO. Easiest training and many public weights. The whole repository must be released under AGPL-3.0. |
 
-The pipeline depends only on the `Detector` protocol. Switching means one adapter, one dependency, and the LICENSE file. Decide before B5 (Phase 5 starts). Details: [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md) section 9.
+The pipeline depends only on the `Detector` protocol. Switching means one adapter, one dependency, and the LICENSE file. Decided in B5.0: option A, RF-DETR; the repository stays MIT. Details: [DETECTION_PIPELINE.md](DETECTION_PIPELINE.md) section 9.
