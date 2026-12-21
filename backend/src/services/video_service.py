@@ -12,8 +12,6 @@ validated by decoding it, not by extension alone. Paths come from server IDs onl
 """
 
 #Native imports
-import os
-import shutil
 from pathlib import Path
 from typing import BinaryIO, Iterator, Optional
 
@@ -95,7 +93,6 @@ def upload_video(
     has_zone = db.execute(select(ZoneRecord.zone_id).where(ZoneRecord.session_id == session_id)).first()
     session.status = "ready" if has_zone else "video_uploaded"
     try:
-        _provisional_copy(original, files.video_path(session_id))
         db.commit()
     except IntegrityError as exc:  #Two uploads raced; the unique constraint decides
         db.rollback()
@@ -110,28 +107,19 @@ def upload_video(
     return to_video(rec)
 
 
-def _provisional_copy(original: Path, dest: Path) -> None:
-    """
-    Make the upload readable at ``files.video_path`` until the prepare_video job replaces it.
-
-    Transitional until readiness gating (M2-05): runs and streaming still read
-    ``files.video_path`` while the video is ``preparing``. A hard link costs no space;
-    the redacted transcode later replaces this path atomically, and every failure path
-    deletes it together with the original.
-    """
-    dest.unlink(missing_ok=True)
-    try:
-        os.link(original, dest)
-    except OSError:
-        shutil.copyfile(original, dest)
-
+def require_video_ready(status: str) -> None:
+    """Refuse unless the video was redacted and is ``ready``; nothing unredacted is served or analysed."""
+    if status != VideoStatus.READY.value:
+        raise MmssError("video-not-ready", 409, "The video is not ready yet.")
 
 
 def stored_video_path(db: DbSession, session_id: str) -> Path:
-    """Path of the session's video, or not-found."""
+    """Path of the session's redacted video; not-found without one, video-not-ready until prepared."""
     require_session(db, session_id)
-    if not db.execute(select(VideoRecord.video_id).where(VideoRecord.session_id == session_id)).first():
+    status = db.execute(select(VideoRecord.status).where(VideoRecord.session_id == session_id)).scalar_one_or_none()
+    if status is None:
         raise MmssError("not-found", 404, "This session has no video yet.")
+    require_video_ready(status)
     path = files.video_path(session_id)
     if not path.is_file():
         raise MmssError("not-found", 404, "The video file is missing.")

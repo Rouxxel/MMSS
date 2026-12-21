@@ -21,8 +21,10 @@ import pytest
 
 #Other files imports
 from src.core_specs.configuration.settings import get_settings
+from src.redaction import factory as redaction_factory
 from src.resources.storage import files
 from src.utils.secure_file_io import PathSecurityError
+from tests.conftest import prepare_uploaded_video
 
 SESSION_BODY = {"name": "Warehouse", "camera_id": "SIM-CAM-01", "location": "Dock"}
 ZONE = {
@@ -89,7 +91,9 @@ def test_live_session_rejected_when_disabled(api):
 def test_delete_session_removes_files(api, mp4_bytes):
     sid = make_session(api)
     assert upload(api, sid, mp4_bytes).status_code == 201
-    assert files.video_path(sid).is_file()
+    assert files.original_upload_path(sid).is_file()
+    prepare_uploaded_video(sid)
+    assert files.video_path(sid).is_file() and not files.original_upload_path(sid).exists()
     assert api.delete(f"/api/sessions/{sid}").status_code == 204
     assert not files.session_dir(sid).exists()
     assert api.get(f"/api/sessions/{sid}").status_code == 404
@@ -158,18 +162,47 @@ def test_content_length_rejected_early(api, monkeypatch):
 def test_range_streaming(api, mp4_bytes):
     sid = make_session(api)
     upload(api, sid, mp4_bytes)
+    prepare_uploaded_video(sid)
+    stored = files.video_path(sid).read_bytes()  #The redacted WebM, not the upload
+    assert stored != mp4_bytes
     url = f"/api/sessions/{sid}/video"
     full = api.get(url)
     assert full.status_code == 200 and full.headers["accept-ranges"] == "bytes"
-    assert full.content == mp4_bytes
+    assert full.content == stored
     part = api.get(url, headers={"Range": "bytes=0-99"})
     assert part.status_code == 206
-    assert part.headers["content-range"] == f"bytes 0-99/{len(mp4_bytes)}"
-    assert part.content == mp4_bytes[:100]
+    assert part.headers["content-range"] == f"bytes 0-99/{len(stored)}"
+    assert part.content == stored[:100]
     tail = api.get(url, headers={"Range": "bytes=-50"})
-    assert tail.status_code == 206 and tail.content == mp4_bytes[-50:]
-    bad = api.get(url, headers={"Range": f"bytes={len(mp4_bytes) + 10}-"})
-    assert bad.status_code == 416 and bad.headers["content-range"] == f"bytes */{len(mp4_bytes)}"
+    assert tail.status_code == 206 and tail.content == stored[-50:]
+    bad = api.get(url, headers={"Range": f"bytes={len(stored) + 10}-"})
+    assert bad.status_code == 416 and bad.headers["content-range"] == f"bytes */{len(stored)}"
+
+
+def test_stream_refused_while_preparing_then_206_once_ready(api, mp4_bytes):
+    sid = make_session(api)
+    assert upload(api, sid, mp4_bytes).json()["status"] == "preparing"
+    url = f"/api/sessions/{sid}/video"
+    for headers in ({}, {"Range": "bytes=0-99"}):
+        response = api.get(url, headers=headers)
+        assert response.status_code == 409 and response.json()["type"].endswith("/video-not-ready")
+        assert response.headers["content-type"].startswith("application/problem+json")
+    assert not files.video_path(sid).exists()  #No unredacted file sits at the stored path
+    prepare_uploaded_video(sid)
+    part = api.get(url, headers={"Range": "bytes=0-99"})
+    assert part.status_code == 206 and part.content == files.video_path(sid).read_bytes()[:100]
+
+
+def test_run_refused_while_preparing_then_accepted_once_ready(api, mp4_bytes, monkeypatch):
+    monkeypatch.setattr(redaction_factory, "face_model_available", lambda: True)
+    sid = make_session(api)
+    upload(api, sid, mp4_bytes)
+    assert api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]}).status_code == 200
+    refused = api.post(f"/api/sessions/{sid}/analyze")
+    assert refused.status_code == 409 and refused.json()["type"].endswith("/video-not-ready")
+    assert api.get(f"/api/sessions/{sid}/runs").json()["items"] == []
+    prepare_uploaded_video(sid)
+    assert api.post(f"/api/sessions/{sid}/analyze").status_code == 202
 
 
 def test_stream_without_video_404(api):
