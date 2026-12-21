@@ -6457,6 +6457,12 @@
                   "format": "binary",
                   "type": "string"
                 }
+              },
+              "video/webm": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
             "description": "The video file (HTTP Range supported)"

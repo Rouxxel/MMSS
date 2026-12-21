@@ -138,6 +138,10 @@ def test_worker_prepares_the_redacted_video_and_deletes_the_original(real_db, db
     client, _ = real_db
     body = client.get(f"/api/sessions/{sid}").json()["video"]
     assert body["status"] == "ready" and body["content_type"] == "video/webm"
+    #The redacted file is streamed with its stored content type
+    ranged = client.get(f"/api/sessions/{sid}/video", headers={"Range": "bytes=0-99"})
+    assert ranged.status_code == 206 and ranged.headers["content-type"] == "video/webm"
+    assert ranged.headers["content-range"] == f"bytes 0-99/{stored.stat().st_size}" and len(ranged.content) == 100
     #Only redacted pixels are stored: the face region is pixelated in every frame
     cap = cv2.VideoCapture(str(stored))
     frames = []
