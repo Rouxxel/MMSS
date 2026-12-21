@@ -94,7 +94,7 @@ Full design: [PRIVACY_REDACTION.md](PRIVACY_REDACTION.md). Summary:
 - Only blurred artifacts exist on disk, in the API, in the live view, and in requests to the vision-language model.
 - Faces and plates are not saved as data. Only per-run counts are kept.
 - Redaction is not perfect. Small, angled, partly hidden, or reflected faces and plates can be missed. The README states this.
-- In simulator mode the original uploaded file is kept as supplied. Use only footage you are entitled to use and, for people, consented.
+- In simulator mode the upload is replaced by a redacted copy and then deleted; no unredacted video is kept at rest ([PRIVACY_REDACTION.md](PRIVACY_REDACTION.md) section 6.1). The upload is still processed on this machine before it is redacted, so use only footage you are entitled to use and, for people, consented.
 
 ## 6. Data handling
 
