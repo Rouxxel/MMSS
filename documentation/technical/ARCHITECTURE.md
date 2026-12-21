@@ -50,7 +50,7 @@ Rules for what crosses the boundary:
 | `api` | REST endpoints, upload handling, validation, video streaming, redacted frame serving, queueing jobs, recording reviews, alerts, deletion, source management. | `db`, data volume |
 | `worker` | Claims jobs. Runs the file pipeline, live runs, verification, and the agent workflow. Writes detections, events, incidents, verifications, alerts, findings, reports, and evidence images. | `db`, data volume, cameras, models |
 | `db` | Persistent state and the job queue. | |
-| Data volume | Original uploaded videos, redacted frames, evidence, crops, reports. | |
+| Data volume | Redacted session videos (the raw upload only until it is prepared), redacted frames, evidence, crops, reports. | |
 | Dev only: `rtsp-sim`, `rtsp-sim-feed` (compose profile `rtsp-sim`) | Local RTSP server, and an ffmpeg container that loops a test clip into it, for testing live mode without a camera. | `worker` |
 
 ## 4. Backend components
@@ -219,6 +219,7 @@ raw frame (memory) -> Redactor.apply() -> RedactedFrame -> everything else
 - `RedactedFrame` is created only by `Redactor.apply()`.
 - Frame store, evidence writer, API frame endpoints, live view, crop writer, and the vision client accept `RedactedFrame` only.
 - A frame that failed redaction is dropped and counted. No fallback path exists.
+- The stored video is inside the boundary too. An upload is kept only as `original.upload` until its `prepare_video` job has redacted every frame into `redacted.webm` (WebM/VP8); the raw upload is then deleted, on success and on failure. Streaming, analysis, frame previews and evidence read only `redacted.webm`, and runs and streaming answer `409 video-not-ready` until the video is `ready`.
 - Details: [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md).
 
 ## 7. Time model
@@ -316,6 +317,7 @@ Annotations do not change status. Incidents in `open`, `pending_analysis` or `an
 | `live_run` | `POST /api/sessions/{id}/live/start` | `MAX_LIVE_SOURCES` (default 1) | Live pipeline until stopped |
 | `verify_incident` | Incident rules when an incident opens | 1 at a time per worker process | Verification, provisional priority, alert |
 | `investigate_incident` | Incident rules when a sequence closes | Up to 2 in parallel (two loop threads) | Agent workflow for one incident |
+| `prepare_video` | `POST /api/sessions/{id}/video` | 1 at a time | Session-scoped (no run): redacted WebM/VP8 transcode of the upload into `redacted.webm`, sets the video `ready` or `failed`, always deletes the raw upload |
 
 The worker runs one polling thread per job type (two for `investigate_incident`), plus a stale-job sweep thread and a retention thread. Verification and agent work do not block frame processing.
 
@@ -324,7 +326,7 @@ The worker runs one polling thread per job type (two for `investigate_incident`)
 - Claim: in one transaction, `SELECT` the oldest `queued` job of the loop's type (`ORDER BY created_at, job_id LIMIT 1 FOR UPDATE SKIP LOCKED`), then set `status='running'`, `locked_at` and `heartbeat_at` to now, `attempts = attempts + 1`, and commit (`backend/src/jobs/queue.py`).
 - Heartbeat: the worker updates `heartbeat_at` every 5 seconds.
 - Cancellation: the API sets `cancel_requested = true`. The pipeline checks it every sampled frame. A live stop request uses the same flag.
-- Crash recovery: on start, and every 30 seconds, the worker marks `running` jobs with `heartbeat_at` older than 60 seconds as `failed`, and their runs or incidents as `failed` or `analysis_incomplete` with an error message. Runs are never retried automatically, because a partial run already wrote events. A failed live run leaves the source `offline` until the operator starts it again.
+- Crash recovery: on start, and every 30 seconds, the worker marks `running` jobs with `heartbeat_at` older than 60 seconds as `failed`, and their runs or incidents as `failed` or `analysis_incomplete` with an error message. A stale `prepare_video` marks its video `failed` (label `stale`) and deletes the raw upload. Runs are never retried automatically, because a partial run already wrote events. A failed live run leaves the source `offline` until the operator starts it again.
 - Retention sweep: daily, deletes live data older than `RETENTION_DAYS`.
 
 ### 9.3 Run status
@@ -338,7 +340,8 @@ The worker runs one polling thread per job type (two for `investigate_incident`)
 ```text
 ${DATA_DIR}/
   sessions/{session_id}/
-    video/original.mp4                      simulator mode only, as supplied by the user
+    video/original.upload                   simulator mode only, the raw upload; transient, deleted when prepare_video ends
+    video/redacted.webm                     simulator mode only, the stored redacted video (WebM/VP8)
     runs/{run_id}/
       frames/{frame_number}.jpg             redacted sampled frames (file mode)
       evidence/{frame_number}_{track_id}.jpg  redacted, annotated evidence frames, written the first time one is requested
