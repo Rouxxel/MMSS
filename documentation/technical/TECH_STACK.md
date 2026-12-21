@@ -165,7 +165,7 @@ Measured on the development laptop, CPU only, nothing else running. The crowd cl
 Key frontend decisions:
 
 - **Next.js rewrites proxy `/api/*` to FastAPI.** The browser talks to one origin, so no CORS setup is needed in the default deployment.
-- **Overlays are drawn on a canvas**, not burned into a re-encoded video. This avoids transcoding, lets the user toggle overlays, and keeps the original video untouched. `requestVideoFrameCallback` is used where available for frame-accurate sync, with `requestAnimationFrame` as the fallback.
+- **Overlays are drawn on a canvas**, not burned into a re-encoded video. This avoids a second transcode for overlays and lets the user toggle them. The stored video itself is a redacted WebM/VP8 copy of the upload (see [PRIVACY_REDACTION.md](../quality/PRIVACY_REDACTION.md) section 6.1). `requestVideoFrameCallback` is used where available for frame-accurate sync, with `requestAnimationFrame` as the fallback.
 - **The simulation workspace is a client component tree.** Server components are used only for static shells.
 
 ## 5. Infrastructure
