@@ -30,6 +30,7 @@ from src.resources.storage import files, frame_store
 from src.utils.secure_file_io import read_bytes
 from src.services.runs_service import require_run
 from src.services.sessions_service import require_session
+from src.services.video_service import require_video_ready
 from src.utils.problem_details import MmssError
 from src.video.source import Frame
 
@@ -85,6 +86,7 @@ def preview_frame(db: DbSession, session_id: str, seconds: float) -> bytes:
     video = db.execute(select(VideoRecord).where(VideoRecord.session_id == session_id)).scalar_one_or_none()
     if video is None:
         raise MmssError("not-found", 404, "This session has no video yet.")
+    require_video_ready(video.status)  #A preparing or failed video has no redacted file to preview
     if not redaction_factory.face_model_available():
         raise MmssError("redaction-unavailable", 503, "The face model is not available, so no preview can be shown.")
     seconds = min(max(seconds, 0.0), max(video.duration_seconds - 0.001, 0.0))
