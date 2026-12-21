@@ -38,6 +38,8 @@ flowchart LR
     RAW -. never .-> VLM
 ```
 
+In simulator mode the uploaded file is redacted before it is kept (section 6.1). The frames the analysis pipeline reads therefore come from the redacted video and are redacted a second time on the way in.
+
 The `RedactedFrame` type can only be created by `Redactor.apply()`. Functions that write an image, serve an image, or send an image accept `RedactedFrame` and nothing else. A test and a code review rule enforce this (INV-13, INV-14).
 
 ## 3. Models
@@ -84,12 +86,25 @@ Vehicle boxes for the fallback come from the `general` detector. The `general` a
 | Text LLM | Structured text only | n/a |
 | Logs | IDs and counts | n/a |
 
-Not redacted, because they are not frames from the pipeline:
+Not redacted, because they are not faces or plates:
 
-- The original uploaded file in simulator mode. It is kept exactly as the user supplied it, so it must be footage the user is entitled to use and, for people, consented. The browser player in simulator mode plays this original.
 - Everything else visible in a frame: bodies, clothing, vehicles, signs, and text on screens or documents.
 
 Live mode never stores or serves a raw stream.
+
+### 6.1 Uploaded video (simulator mode)
+
+No unredacted video is kept at rest. The stored video of a session is a redacted copy, not the upload.
+
+1. The upload is validated and written to `sessions/{id}/video/original.upload`. The `Video` record gets `status = preparing` and a `prepare_video` job is queued.
+2. The worker's `prepare_video` job decodes **every** frame of the upload (not only the sampled ones), redacts it with the same redactor as the analysis pipeline, and writes the result as WebM/VP8 (`video/webm`, codec `VP80`) to `sessions/{id}/video/redacted.webm`. Vehicle boxes for the plate fallback come from the `general` detector, run on the raw frame in memory every 0.5 s of video and held in between. The output is written to a temporary file, checked (readable, same frame count, duration within one frame) and only then renamed into place.
+3. On success the record becomes `ready`, with `content_type = video/webm` and codec `VP80`. On any failure it becomes `failed` with a fixed label in `preparation_error` (`redaction_unavailable`, `redaction_failed`, `transcode_failed` or `preparation_failed`), and any partial output is deleted. Fail closed: without the face model nothing is written.
+4. The raw upload is **always deleted** when the job ends, whether it succeeded or failed. If the worker dies mid-job, the stale-job sweep marks the video `failed` (label `stale`) and deletes the raw upload too. The raw upload therefore exists on disk only between the upload and the end of preparation.
+5. Playback, analysis, frame previews and evidence all read only `redacted.webm`. Until the video is `ready`, starting a run and streaming the video answer `409 video-not-ready`.
+
+The upload must still be footage the user is entitled to use and, for people, consented: it is processed on this machine before it is redacted.
+
+Trade-off: detection in file mode now runs on frames whose faces and plates are already pixelated. The effect on detection quality has not been measured yet.
 
 ## 7. Evaluation
 
@@ -124,7 +139,7 @@ Keep test images out of the repository unless their license permits redistributi
 - **Guarantee that is tested** (`slow` test `test_every_face_visible_in_the_output_image_lies_inside_a_blurred_area`): every face that a detector finds in the *unblurred* 1280 px version of six frames (the largest size that is stored or served) lies inside an area the redactor blurs. Zero misses. This is a statement about this clip and this detector family, not about faces in general.
 - **Limits.** Faces smaller than 8 px at inference width are ignored by design. Profile, masked, backlit and reflected faces were not examined. Plates have only the fallback (the lower band of vehicle boxes) and no measurement at all.
 - **The stored-frame scan** (`scripts/scan_stored_frames.py`) re-detects pixelated blocks as faces, so it flags most frames even when the blur is correct. It is a tripwire for a skipped blur, not proof (see the script header).
-- **Uploaded originals are stored unblurred.** In file mode the original upload stays on the local volume for playback until the session is deleted (SAFETY_AND_PRIVACY section 5.1). Only derived frames, evidence images, crops and everything served by the live view are redacted. Live mode never stores raw frames.
+- **Uploaded video.** At the time of this measurement the original upload was kept unredacted for playback. This has since changed: the upload is replaced by a redacted WebM and deleted (section 6.1), so the stored video is redacted like every other stored image. Live mode never stores raw frames.
 
 **Open items** (need the team): a labeled set to measure recall per face size; a plate dataset and model; a frame-by-frame check of the demo recording for unblurred faces before it is published.
 

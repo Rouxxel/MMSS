@@ -9,7 +9,7 @@ The backend supports human decisions. It never identifies people, never infers i
 | Process | Entry point | Job |
 | --- | --- | --- |
 | API | `main.py` | REST endpoints, upload, video streaming, frames, reviews. Never runs detection. |
-| Worker | `worker.py` | Claims jobs from Postgres. Runs the video pipeline (`analyze_run`) and the agent workflow (`investigate_incident`). |
+| Worker | `worker.py` | Claims jobs from Postgres. Redacts each upload into the stored video (`prepare_video`), runs the video pipeline (`analyze_run`) and the agent workflow (`investigate_incident`). |
 | Postgres | Compose service `db` | State and the job queue. |
 
 ## Layout
@@ -131,7 +131,7 @@ Database tests use the Postgres test database and are skipped when it is not rea
 
 ## Models and licenses
 
-Weights are downloaded at build time, verified by SHA-256 and never committed. `MODEL_LICENSES.md` lists each model, its source and its license. Faces and license plates are blurred before any frame is stored, served or analyzed by anything other than the in-memory person detector. Redaction cannot be turned off.
+Weights are downloaded at build time, verified by SHA-256 and never committed. `MODEL_LICENSES.md` lists each model, its source and its license. Faces and license plates are blurred before any frame is stored, served or analyzed by anything other than the in-memory general detector. An uploaded video is kept only until the `prepare_video` job has redacted every frame into `redacted.webm` (WebM/VP8); the raw upload is then always deleted, so no unredacted video stays at rest. Playback, analysis and evidence use only the redacted copy. Redaction cannot be turned off.
 
 ## More documentation
 

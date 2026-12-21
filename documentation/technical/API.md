@@ -94,6 +94,7 @@ Errors follow RFC 9457 problem details.
 | `video-invalid` | 422 | File does not decode, or metadata is missing or implausible. |
 | `video-too-long` | 422 | Duration exceeds `MAX_VIDEO_SECONDS`. |
 | `video-already-uploaded` | 409 | Session already has a video. Delete and recreate the session to replace it. |
+| `video-not-ready` | 409 | Analysis or video streaming requested while the video is not `ready` (still `preparing`, or `failed`). |
 | `zone-invalid` | 422 | Polygon is self-intersecting, too small, out of range, or has the wrong number of points. |
 | `session-not-ready` | 409 | Analysis requested without a video, or without at least one zone. |
 | `run-active` | 409 | Analysis requested while another run on the session is active. |
@@ -144,13 +145,14 @@ Cancels any active run, deletes all rows (cascade) and the session's directory o
 - Allowed: `.mp4` with `video/mp4`.
 - Streams to a temporary file in 1 MB chunks and stops at the size limit.
 - Probes with OpenCV: must open, read the first frame, and report positive fps, frame count, width, and height.
-- On success, moves the file to `sessions/{id}/video/original.mp4`, stores `Video`, and sets session status `video_uploaded`.
+- On success, keeps the file as `sessions/{id}/video/original.upload`, stores `Video` with `status = preparing`, queues a `prepare_video` job, and sets session status `video_uploaded` (or `ready` when a zone already exists).
+- The `prepare_video` job redacts every frame into `sessions/{id}/video/redacted.webm` (WebM/VP8) and always deletes the raw upload. The video then becomes `ready` (`content_type` `video/webm`, `codec` `VP80`, `size_bytes` of the redacted file), or `failed` with a fixed label in `preparation_error` (`redaction_unavailable`, `redaction_failed`, `transcode_failed`, `preparation_failed`, or `stale` when the worker died). `GET /api/sessions/{id}` returns the current `video.status`.
 
-Response `201`: `Video`.
+Response `201`: `Video` (with `status = preparing`).
 
 **GET /api/sessions/{session_id}/video**
 
-Returns the file with `Accept-Ranges: bytes` and handles `Range` requests with `206 Partial Content`, so the browser can seek. Confirm the installed Starlette version's `FileResponse` handles ranges; otherwise implement a small range handler.
+Returns the redacted video with the record's content type (`video/webm`), `Accept-Ranges: bytes`, and `Range` support with `206 Partial Content`, so the browser can seek. An unsatisfiable range answers `416`. Answers `409 video-not-ready` until the video is `ready`, and `404 not-found` when the session has no video.
 
 **GET /api/sessions/{session_id}/preview-frame?t=12.5**
 
@@ -188,7 +190,7 @@ Response `200`: `{ "zones": [Zone] }`. Sets session status to `ready` when a vid
 
 Both fields are optional and fall back to the defaults. `sampling_fps` is clamped to `[0.5, source fps]`. `confidence_threshold` must be in `[0.05, 0.95]`.
 
-Creates an `AnalysisRun` with a config snapshot, enqueues an `analyze_run` job, and returns `202 Accepted` with the run and `Location: /api/sessions/{id}/status?run_id=...`.
+Answers `409 video-not-ready` unless the session's video is `ready`. Creates an `AnalysisRun` with a config snapshot, enqueues an `analyze_run` job, and returns `202 Accepted` with the run and `Location: /api/sessions/{id}/status?run_id=...`.
 
 **GET /api/sessions/{session_id}/runs/compare** (`?base_run_id=&other_run_id=`)
 
