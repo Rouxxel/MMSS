@@ -32,6 +32,7 @@ from src.redaction import factory as redaction_factory
 from src.redaction.redactor import FakeRedactor
 from src.resources.db.models import IncidentRecord, JobRecord
 from src.services import detectors_service
+from tests.conftest import prepare_uploaded_video
 
 W, H, FPS = 160, 120, 5
 ZONE = {"name": "Restricted", "polygon": [[0.5, 0.2], [0.95, 0.2], [0.95, 0.95], [0.5, 0.95]],
@@ -76,6 +77,7 @@ def frames(spec):
 def analyze(api, db_session, clip, detectors):
     sid = api.post("/api/sessions", json={"name": "Warehouse", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     api.post(f"/api/sessions/{sid}/video", files={"file": ("a.mp4", clip, "video/mp4")})
+    prepare_uploaded_video(sid, db_session)
     api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]})
     run_id = api.post(f"/api/sessions/{sid}/analyze", json={"sampling_fps": 5}).json()["run_id"]
     job_id = db_session.execute(select(JobRecord.job_id).where(JobRecord.run_id == run_id,

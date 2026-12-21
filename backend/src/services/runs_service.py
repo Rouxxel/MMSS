@@ -31,6 +31,7 @@ from src.redaction import factory as redaction_factory
 from src.resources.db.models import AnalysisRunRecord, JobRecord, VideoRecord
 from src.services import detectors_service
 from src.services.sessions_service import require_session
+from src.services.video_service import require_video_ready
 from src.services.zones_service import zone_models
 from src.utils.custom_logger import log_handler
 from src.utils.ids import new_id
@@ -123,6 +124,7 @@ def start_run(db: DbSession, session_id: str, body: Optional[AnalyzeRequest]) ->
     zones = zone_models(db, session_id)
     if video is None or not zones:
         raise MmssError("session-not-ready", 409, "The session needs a video and at least one zone.")
+    require_video_ready(video.status)
     active = db.execute(
         select(AnalysisRunRecord.run_id).where(
             AnalysisRunRecord.session_id == session_id, AnalysisRunRecord.status.in_(ACTIVE_STATUSES)

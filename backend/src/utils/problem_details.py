@@ -40,6 +40,7 @@ ERROR_TITLES: dict[str, str] = {
     "video-invalid": "Video could not be decoded",
     "video-too-long": "Video is too long",
     "video-already-uploaded": "Session already has a video",
+    "video-not-ready": "Video is not ready",
     "zone-invalid": "Zone is invalid",
     "session-not-ready": "Session is not ready",
     "run-active": "A run is already active",

@@ -32,6 +32,7 @@ from src.redaction import factory as redaction_factory
 from src.redaction.redactor import FakeRedactor
 from src.resources.db.models import DetectionRecord, EventRecord, IncidentRecord, TrackRecord
 from src.services import detectors_service
+from tests.conftest import prepare_uploaded_video
 
 W, H, FPS = 160, 120, 5
 ZONE = {
@@ -80,6 +81,7 @@ def person_script(first_inside: int, last_inside: int, total=100):
 def start_run(api, clip, sampling_fps=5):
     sid = api.post("/api/sessions", json={"name": "S", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     api.post(f"/api/sessions/{sid}/video", files={"file": ("a.mp4", clip, "video/mp4")})
+    prepare_uploaded_video(sid)
     api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]})
     run_id = api.post(f"/api/sessions/{sid}/analyze", json={"sampling_fps": sampling_fps}).json()["run_id"]
     return sid, run_id

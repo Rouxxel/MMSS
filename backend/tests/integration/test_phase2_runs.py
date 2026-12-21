@@ -35,6 +35,7 @@ from src.redaction.types import PixelBox
 from src.resources.db.models import AnalysisRunRecord, FrameRecord, JobRecord
 from src.resources.storage import frame_store
 from src.services import detectors_service
+from tests.conftest import prepare_uploaded_video
 
 #The "face": a noisy rectangle (x1, y1, x2, y2) that the scripted redactor must pixelate
 FACE = (16, 12, 56, 52)
@@ -72,6 +73,7 @@ def face_mp4(tmp_path_factory) -> bytes:
 def ready_session(api, mp4: bytes) -> str:
     sid = api.post("/api/sessions", json={"name": "S", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     assert api.post(f"/api/sessions/{sid}/video", files={"file": ("a.mp4", mp4, "video/mp4")}).status_code == 201
+    prepare_uploaded_video(sid)
     assert api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]}).status_code == 200
     return sid
 
@@ -164,7 +166,7 @@ def test_status_and_runs_list(api, face_mp4):
 
 
 """PIPELINE AND LEAK CHECK-----------------------------------------------------------"""
-def test_run_stores_only_blurred_frames(api, db_session, face_mp4):
+def test_run_stores_only_blurred_frames(api, db_session, face_mp4, tmp_path):
     sid = ready_session(api, face_mp4)
     run_id = start(api, sid, sampling_fps=10).json()["run_id"]
     status = run_analysis(shared(db_session), run_id, job_of(db_session, run_id), face_redactor())
@@ -186,8 +188,11 @@ def test_run_stores_only_blurred_frames(api, db_session, face_mp4):
         response = api.get(f"/api/runs/{run_id}/frames/{number}")
         assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
         assert region_var(response.content) < 600
-    #The unredacted video really does contain that detail (so the check above means something)
-    cap = cv2.VideoCapture(str(frame_store.files.video_path(sid)))
+    #The original upload really does contain that detail (so the check above means something).
+    #The stored video is the prepared WebM now, so decode the upload bytes the test still holds.
+    original = tmp_path / "original.mp4"
+    original.write_bytes(face_mp4)
+    cap = cv2.VideoCapture(str(original))
     ok, raw = cap.read()
     cap.release()
     assert ok and raw[FACE[1] + 2:FACE[3] - 2, FACE[0] + 2:FACE[2] - 2].astype(float).var() > 2000

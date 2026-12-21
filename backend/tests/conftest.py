@@ -8,13 +8,17 @@
 #############################################################################
 
 Fixtures for the MMSS backend tests: temp data dir, optional Postgres test
-database (skipped when unreachable), and a TestClient with the DB overridden.
+database (skipped when unreachable), a TestClient with the DB overridden, and
+``prepare_uploaded_video`` to make an upload ``ready`` before a run or stream.
 """
 
 #Native imports
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Optional
+from unittest.mock import patch
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 os.chdir(BACKEND_DIR)
@@ -41,11 +45,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 #Other files imports
+import worker
 from main import app
+from src.perception.bank import DetectorBank
+from src.redaction.redactor import FakeRedactor
+from src.resources.db.models import JobRecord
 from src.resources.db.session import get_db
 from src.utils.secure_file_io import set_allowed_root
 
@@ -112,3 +120,29 @@ def db_client(db_session):
     app.dependency_overrides[get_db] = lambda: db_session
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
+
+
+def prepare_uploaded_video(session_id: str, db: Optional[Session] = None) -> None:
+    """
+    Run the session's queued prepare_video job in-process so its video becomes ``ready``.
+
+    Runs and streaming refuse a video that is still ``preparing`` (M2-05). The job runs on
+    the test's rollback session (by default the one ``db_client`` hands the API) with a
+    no-op FakeRedactor and no detector, so the stored file is the real WebM transcode.
+    """
+    db = db if db is not None else app.dependency_overrides[get_db]()
+    job = db.execute(select(JobRecord).where(
+        JobRecord.session_id == session_id, JobRecord.type == "prepare_video")).scalar_one()
+
+    @contextmanager
+    def shared():
+        yield db
+
+    with (
+        patch.object(worker, "_session", shared),
+        patch.object(worker, "cached_prepare_redactor", FakeRedactor),
+        patch.object(worker, "cached_bank", lambda: DetectorBank([])),
+    ):
+        assert worker.handle_prepare_video(job) == "succeeded"
+    job.status = "succeeded"
+    db.commit()

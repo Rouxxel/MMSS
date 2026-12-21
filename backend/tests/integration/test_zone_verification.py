@@ -29,6 +29,7 @@ from src.redaction.redactor import FakeRedactor
 from src.resources.db.models import AgentFindingRecord, JobRecord, VerificationRecord
 from src.verification.service import verify_incident
 from src.verification.vision_client import StubVisionClient
+from tests.conftest import prepare_uploaded_video
 from tests.integration.test_phase3_pipeline import (  # pylint: disable=unused-import
     ZONE, api, clip_bytes, job_id, person_script, shared,
 )
@@ -68,6 +69,7 @@ def zone_incident(api, db_session, clip, case):  # pylint: disable=redefined-out
     zone, (first, last), rule, _, _ = CASES[case]
     sid = api.post("/api/sessions", json={"name": "S", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     api.post(f"/api/sessions/{sid}/video", files={"file": ("a.mp4", clip, "video/mp4")})
+    prepare_uploaded_video(sid, db_session)
     api.put(f"/api/sessions/{sid}/zones", json={"zones": [zone]})
     run_id = api.post(f"/api/sessions/{sid}/analyze", json={"sampling_fps": 5}).json()["run_id"]
     run_analysis(shared(db_session), run_id, job_id(db_session, run_id), FakeRedactor(),

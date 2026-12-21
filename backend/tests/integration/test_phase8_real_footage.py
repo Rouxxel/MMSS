@@ -33,6 +33,7 @@ from src.perception.tracking import ByteTrackAdapter
 from src.pipeline.run_analysis import run_analysis
 from src.redaction import factory as redaction_factory
 from src.resources.db.models import EventRecord, IncidentRecord, JobRecord
+from tests.conftest import prepare_uploaded_video
 from tests.integration.test_phase5_pipeline import shared
 
 pytestmark = pytest.mark.slow
@@ -59,6 +60,7 @@ def one_run(api, db_session, clip: Path) -> dict:
     """Upload the clip, run the real pipeline in-process and return the results."""
     sid = api.post("/api/sessions", json={"name": "Real footage", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     assert api.post(f"/api/sessions/{sid}/video", files={"file": ("c.mp4", clip.read_bytes(), "video/mp4")}).status_code == 201
+    prepare_uploaded_video(sid, db_session)
     assert api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]}).status_code == 200
     run_id = api.post(f"/api/sessions/{sid}/analyze", json={"sampling_fps": 5}).json()["run_id"]
     job_id = db_session.execute(select(JobRecord.job_id).where(

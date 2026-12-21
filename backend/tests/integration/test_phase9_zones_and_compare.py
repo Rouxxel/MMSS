@@ -23,6 +23,7 @@ from src.perception.fake import FakeDetector, PassthroughTracker
 from src.pipeline.run_analysis import run_analysis
 from src.redaction.redactor import FakeRedactor
 from src.resources.db.models import EventRecord, IncidentRecord, JobRecord
+from tests.conftest import prepare_uploaded_video
 from tests.integration.test_phase5_pipeline import api, clip_bytes, shared  # pylint: disable=unused-import
 
 LEFT = {"name": "Left bay", "polygon": [[0.0, 0.2], [0.45, 0.2], [0.45, 0.95], [0.0, 0.95]],
@@ -47,6 +48,7 @@ def walk(*stays) -> dict:
 def make_session(client, clip, zones):
     sid = client.post("/api/sessions", json={"name": "Two bays", "camera_id": "SIM-CAM-01"}).json()["session_id"]
     assert client.post(f"/api/sessions/{sid}/video", files={"file": ("a.mp4", clip, "video/mp4")}).status_code == 201
+    prepare_uploaded_video(sid)
     assert client.put(f"/api/sessions/{sid}/zones", json={"zones": zones}).status_code == 200
     return sid
 
