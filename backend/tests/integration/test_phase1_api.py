@@ -21,8 +21,11 @@ import pytest
 
 #Other files imports
 from src.core_specs.configuration.settings import get_settings
+from src.models.enums import ObjectGroup
+from src.models.system import DetectorInfo
 from src.redaction import factory as redaction_factory
 from src.resources.storage import files
+from src.services import detectors_service
 from src.utils.secure_file_io import PathSecurityError
 from tests.conftest import prepare_uploaded_video
 
@@ -195,6 +198,8 @@ def test_stream_refused_while_preparing_then_206_once_ready(api, mp4_bytes):
 
 def test_run_refused_while_preparing_then_accepted_once_ready(api, mp4_bytes, monkeypatch):
     monkeypatch.setattr(redaction_factory, "face_model_available", lambda: True)
+    monkeypatch.setattr(detectors_service, "list_detectors", lambda: [DetectorInfo(  #CI has no weights
+        name="general", groups=[ObjectGroup.PERSON], model="rfdetr-nano", available=True, every_n_frames=1)])
     sid = make_session(api)
     upload(api, sid, mp4_bytes)
     assert api.put(f"/api/sessions/{sid}/zones", json={"zones": [ZONE]}).status_code == 200
